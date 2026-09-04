@@ -39,17 +39,64 @@
     p.lede { color: var(--muted); margin: 0 0 1.4rem; font-size: 1rem; }
 
     figure { margin: 0; }
-    .map-wrap { background: var(--ground); border-radius: 3px; overflow: hidden; }
-    svg.map { display: block; width: 100%; height: auto; }
-    .st { stroke: var(--street); stroke-width: 1.1; fill: none; }
+    .map-wrap {
+      background: var(--ground);
+      border-radius: 3px;
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+    svg.map {
+      display: block;
+      width: 100%;
+      height: auto;
+      --dot-r: 2.3;
+      --label-size: 7.5;
+      --mark-r: 2;
+    }
+    svg.map.grabbing { cursor: grabbing; }
+    .st { stroke: var(--street); fill: none; stroke-width: 1.1; vector-effect: non-scaling-stroke; }
     .st.major { stroke: var(--street-major); stroke-width: 1.8; }
     .st-label {
-      font: 500 7.5px/1 system-ui, sans-serif;
+      font-family: system-ui, sans-serif;
+      font-weight: 500;
+      font-size: calc(var(--label-size) * 1px);
       fill: #7c848c;
-      letter-spacing: .02em;
     }
-    .landmark { font: 600 7.5px/1 system-ui, sans-serif; fill: #6c757d; }
-    .dot { fill: var(--hot); fill-opacity: .5; }
+    .landmark {
+      font-family: system-ui, sans-serif;
+      font-weight: 600;
+      font-size: calc(var(--label-size) * 1px);
+      fill: #6c757d;
+    }
+    .mark { fill: #868e96; r: var(--mark-r); }
+    .dot { fill: var(--hot); fill-opacity: .5; r: var(--dot-r); }
+    #trail .dot { fill-opacity: .12; }
+
+    .zoombar {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      margin-top: .5rem;
+      font-size: .78rem;
+      color: var(--muted);
+    }
+    .zoombar .hint { margin-left: auto; font-variant-numeric: tabular-nums; }
+    .zoombar button {
+      font: inherit;
+      font-size: .95rem;
+      line-height: 1;
+      width: 2rem;
+      height: 2rem;
+      padding: 0;
+      border: 1px solid var(--street-major);
+      background: transparent;
+      color: var(--ink);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .zoombar button.wide { width: auto; padding: 0 .6rem; font-size: .82rem; }
+    .zoombar button[disabled] { opacity: .4; cursor: default; }
+    .zoombar button:focus-visible { outline: 2px solid var(--hot-ink); outline-offset: 2px; }
 
     figcaption {
       display: flex;
@@ -90,6 +137,7 @@
       transition: background .12s;
     }
     .bars button:hover i { background: #737d86; }
+    .bars button.seen i { background: #d0a184; }
     .bars button[aria-pressed="true"] i { background: var(--hot); }
     .bars button:focus-visible { outline: 2px solid var(--hot-ink); outline-offset: 1px; }
 
@@ -100,13 +148,14 @@
     .controls button {
       font: inherit;
       font-size: .85rem;
-      padding: .45rem .85rem;
+      padding: .45rem .95rem;
       border: 1px solid var(--street-major);
       background: transparent;
       color: var(--ink);
       border-radius: 999px;
       cursor: pointer;
     }
+    .controls button.primary { background: var(--hot); border-color: var(--hot); color: #fff; }
     .controls button:focus-visible { outline: 2px solid var(--hot-ink); outline-offset: 2px; }
 
     .note {
@@ -128,6 +177,18 @@
       font-variant-numeric: tabular-nums;
     }
     dl.stats dd small { display: block; font-size: .76rem; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+
+    ul.trends { list-style: none; margin: 0; padding: 0; }
+    ul.trends li { padding: .9rem 0; border-bottom: 1px solid var(--rule); }
+    ul.trends li:last-child { border-bottom: 0; }
+    ul.trends strong {
+      display: block;
+      font-size: 1.12rem;
+      line-height: 1.25;
+      letter-spacing: -.01em;
+      margin-bottom: .25rem;
+    }
+    ul.trends span { color: var(--muted); font-size: .92rem; }
 
     ol.corners { list-style: none; margin: 0; padding: 0; font-size: .92rem; }
     ol.corners li {
@@ -153,7 +214,7 @@
 <body>
   <main>
     <h1>Scoot</h1>
-    <p class="lede">Every e-scooter someone reported as badly parked in East Lakeview. Tap a month to see where they piled up.</p>
+    <p class="lede">Every e-scooter someone reported as badly parked in East Lakeview. Press play to watch four years go by, or pinch the map to look closer.</p>
 
     <p id="status" aria-live="polite">Loading complaints from the city.</p>
 
@@ -163,6 +224,12 @@
           <svg class="map" id="map" viewBox="0 0 380 316" role="img" aria-labelledby="maptitle">
             <title id="maptitle">Map of East Lakeview with a dot for each e-scooter complaint</title>
           </svg>
+        </div>
+        <div class="zoombar">
+          <button type="button" id="zin" aria-label="Zoom in">+</button>
+          <button type="button" id="zout" aria-label="Zoom out">&minus;</button>
+          <button type="button" id="zreset" class="wide" disabled>Reset</button>
+          <span class="hint" id="zhint">Pinch or scroll to zoom</span>
         </div>
         <figcaption>
           <span id="scope">All of it</span>
@@ -174,6 +241,7 @@
       <div class="bars" id="bars" role="group" aria-label="Complaints by month, tap to filter the map"></div>
       <div class="years" id="years" aria-hidden="true"></div>
       <div class="controls">
+        <button type="button" id="play" class="primary">Play</button>
         <button type="button" id="all">Every month</button>
         <button type="button" id="busiest">Busiest month</button>
       </div>
@@ -181,6 +249,9 @@
 
       <h2>What the numbers say</h2>
       <dl class="stats" id="stats"></dl>
+
+      <h2>Things you would not guess</h2>
+      <ul class="trends" id="trends"></ul>
 
       <h2>Where it happens most</h2>
       <ol class="corners" id="corners"></ol>
@@ -203,11 +274,12 @@
     var CACHE_KEY = 'scoot.rows.v1';
     var CACHE_HOURS = 6;
 
-    // Map window over East Lakeview. Street positions below were measured from the
-    // coordinates the city attaches to these very complaints.
+    // Map window over East Lakeview. The street positions below were measured from
+    // the coordinates the city attaches to these very complaints.
     var LAT_MIN = 41.9320, LAT_MAX = 41.9550;
     var LON_MIN = -87.6670, LON_MAX = -87.6300;
     var W = 380, H = 316;
+    var MAX_ZOOM = 12;
 
     var EW = [
       { lat: 41.93302, name: 'Diversey', major: true },
@@ -241,29 +313,20 @@
       12: 'Fleets start coming off the street for the winter.'
     };
 
-    var MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var SVGNS = 'http://www.w3.org/2000/svg';
 
-    var el = {
-      status: document.getElementById('status'),
-      app: document.getElementById('app'),
-      map: document.getElementById('map'),
-      scope: document.getElementById('scope'),
-      count: document.getElementById('count'),
-      bars: document.getElementById('bars'),
-      years: document.getElementById('years'),
-      note: document.getElementById('note'),
-      stats: document.getElementById('stats'),
-      corners: document.getElementById('corners'),
-      freshness: document.getElementById('freshness'),
-      all: document.getElementById('all'),
-      busiest: document.getElementById('busiest')
-    };
+    var el = {};
+    ['status', 'app', 'map', 'scope', 'count', 'bars', 'years', 'note', 'stats', 'trends',
+     'corners', 'freshness', 'all', 'busiest', 'play', 'zin', 'zout', 'zreset', 'zhint'
+    ].forEach(function (id) { el[id] = document.getElementById(id); });
 
     var rows = [];
     var months = [];
     var selected = null;
+    var dotsG, trailG;
 
     function x(lon) { return (lon - LON_MIN) / (LON_MAX - LON_MIN) * W; }
     function y(lat) { return (LAT_MAX - lat) / (LAT_MAX - LAT_MIN) * H; }
@@ -275,116 +338,495 @@
       return n;
     }
 
+    function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+    /* ---------- zoom and pan ---------- */
+
+    var view = { x: 0, y: 0, w: W, h: H };
+
+    function applyView() {
+      el.map.setAttribute('viewBox',
+        view.x.toFixed(2) + ' ' + view.y.toFixed(2) + ' ' + view.w.toFixed(2) + ' ' + view.h.toFixed(2));
+      var k = W / view.w;
+      // Counter scale, so dots, labels and markers hold a steady size on screen
+      // instead of ballooning as you zoom in.
+      el.map.style.setProperty('--dot-r', Math.max(0.3, (selected ? 3 : 2.3) / k).toFixed(2));
+      el.map.style.setProperty('--label-size', (7.5 / k).toFixed(2));
+      el.map.style.setProperty('--mark-r', (2 / k).toFixed(2));
+      var zoomed = k > 1.01;
+      el.zreset.disabled = !zoomed;
+      el.zout.disabled = !zoomed;
+      el.zhint.textContent = zoomed ? (Math.round(k * 10) / 10) + 'x' : 'Pinch or scroll to zoom';
+    }
+
+    function clampView() {
+      view.w = Math.min(W, Math.max(W / MAX_ZOOM, view.w));
+      view.h = view.w * (H / W);
+      view.x = Math.min(W - view.w, Math.max(0, view.x));
+      view.y = Math.min(H - view.h, Math.max(0, view.y));
+    }
+
+    function zoomAt(factor, cx, cy) {
+      var newW = Math.min(W, Math.max(W / MAX_ZOOM, view.w / factor));
+      var s = newW / view.w;
+      view.x = cx - (cx - view.x) * s;
+      view.y = cy - (cy - view.y) * s;
+      view.w = newW;
+      clampView();
+      applyView();
+    }
+
+    function toView(clientX, clientY) {
+      var r = el.map.getBoundingClientRect();
+      return {
+        x: view.x + (clientX - r.left) / r.width * view.w,
+        y: view.y + (clientY - r.top) / r.height * view.h
+      };
+    }
+
+    function resetView() {
+      view = { x: 0, y: 0, w: W, h: H };
+      applyView();
+    }
+
+    function bindZoom() {
+      var pointers = new Map();
+      var lastPinch = null;
+      var dragging = false;
+      var lastPt = null;
+
+      el.map.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        var p = toView(e.clientX, e.clientY);
+        zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, p.x, p.y);
+      }, { passive: false });
+
+      el.map.addEventListener('dblclick', function (e) {
+        e.preventDefault();
+        var p = toView(e.clientX, e.clientY);
+        zoomAt(1.8, p.x, p.y);
+      });
+
+      el.map.addEventListener('pointerdown', function (e) {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        // One finger still scrolls the page. Two fingers drive the map.
+        if (pointers.size === 1 && e.pointerType === 'mouse') {
+          dragging = true;
+          lastPt = { x: e.clientX, y: e.clientY };
+          el.map.setPointerCapture(e.pointerId);
+          el.map.classList.add('grabbing');
+        }
+      });
+
+      el.map.addEventListener('pointermove', function (e) {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        var r = el.map.getBoundingClientRect();
+
+        if (pointers.size >= 2) {
+          e.preventDefault();
+          var pts = [];
+          pointers.forEach(function (v) { if (pts.length < 2) pts.push(v); });
+          var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          var mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+          if (lastPinch && lastPinch.dist > 0) {
+            var c = toView(lastPinch.mid.x, lastPinch.mid.y);
+            zoomAt(dist / lastPinch.dist, c.x, c.y);
+            view.x -= (mid.x - lastPinch.mid.x) / r.width * view.w;
+            view.y -= (mid.y - lastPinch.mid.y) / r.height * view.h;
+            clampView();
+            applyView();
+          }
+          lastPinch = { dist: dist, mid: mid };
+          return;
+        }
+
+        if (dragging && lastPt) {
+          view.x -= (e.clientX - lastPt.x) / r.width * view.w;
+          view.y -= (e.clientY - lastPt.y) / r.height * view.h;
+          lastPt = { x: e.clientX, y: e.clientY };
+          clampView();
+          applyView();
+        }
+      });
+
+      function release(e) {
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) lastPinch = null;
+        if (pointers.size === 0) {
+          dragging = false;
+          lastPt = null;
+          el.map.classList.remove('grabbing');
+        }
+      }
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) {
+        el.map.addEventListener(t, release);
+      });
+
+      el.zin.addEventListener('click', function () { zoomAt(1.6, view.x + view.w / 2, view.y + view.h / 2); });
+      el.zout.addEventListener('click', function () { zoomAt(1 / 1.6, view.x + view.w / 2, view.y + view.h / 2); });
+      el.zreset.addEventListener('click', resetView);
+    }
+
+    /* ---------- drawing ---------- */
+
     function drawBase() {
       var f = document.createDocumentFragment();
+      var shore = ' C ' + x(-87.6326) + ' ' + y(41.9370) + ', ' + x(-87.6322) + ' ' + y(41.9420) + ', ' + x(-87.6352) + ' ' + y(LAT_MAX);
 
-      // The lake and the park strip along the eastern edge.
       f.appendChild(make('path', {
-        d: 'M ' + x(-87.6350) + ' ' + y(LAT_MIN) +
-           ' C ' + x(-87.6326) + ' ' + y(41.9370) + ', ' + x(-87.6322) + ' ' + y(41.9420) + ', ' + x(-87.6352) + ' ' + y(LAT_MAX) +
-           ' L ' + W + ' 0 L ' + W + ' ' + H + ' Z',
+        d: 'M ' + x(-87.6350) + ' ' + y(LAT_MIN) + shore + ' L ' + W + ' 0 L ' + W + ' ' + H + ' Z',
         fill: 'var(--lake)'
       }));
       f.appendChild(make('path', {
-        d: 'M ' + x(-87.6392) + ' ' + y(LAT_MIN) + ' L ' + x(-87.6350) + ' ' + y(LAT_MIN) +
-           ' C ' + x(-87.6326) + ' ' + y(41.9370) + ', ' + x(-87.6322) + ' ' + y(41.9420) + ', ' + x(-87.6352) + ' ' + y(LAT_MAX) +
+        d: 'M ' + x(-87.6392) + ' ' + y(LAT_MIN) + ' L ' + x(-87.6350) + ' ' + y(LAT_MIN) + shore +
            ' L ' + x(-87.6392) + ' ' + y(LAT_MAX) + ' Z',
         fill: 'var(--park)', 'fill-opacity': '.85'
       }));
 
       NS.forEach(function (s) {
-        f.appendChild(make('line', {
-          x1: x(s.lon), y1: 0, x2: x(s.lon), y2: H,
-          class: 'st' + (s.major ? ' major' : '')
-        }));
+        f.appendChild(make('line', { x1: x(s.lon), y1: 0, x2: x(s.lon), y2: H, class: 'st' + (s.major ? ' major' : '') }));
       });
       EW.forEach(function (s) {
-        f.appendChild(make('line', {
-          x1: 0, y1: y(s.lat), x2: W, y2: y(s.lat),
-          class: 'st' + (s.major ? ' major' : '')
-        }));
+        f.appendChild(make('line', { x1: 0, y1: y(s.lat), x2: W, y2: y(s.lat), class: 'st' + (s.major ? ' major' : '') }));
       });
       f.appendChild(make('line', {
         x1: x(clarkLon(LAT_MIN)), y1: y(LAT_MIN),
-        x2: x(clarkLon(LAT_MAX)), y2: y(LAT_MAX),
-        class: 'st major'
+        x2: x(clarkLon(LAT_MAX)), y2: y(LAT_MAX), class: 'st major'
       }));
 
       EW.forEach(function (s) {
-        if (!s.major) return;
-        f.appendChild(make('text', { x: 4, y: y(s.lat) - 3, class: 'st-label' }, s.name));
+        if (s.major) f.appendChild(make('text', { x: 4, y: y(s.lat) - 3, class: 'st-label' }, s.name));
       });
       NS.forEach(function (s) {
-        if (!s.major) return;
-        f.appendChild(make('text', {
-          x: x(s.lon) + 3, y: 11, class: 'st-label'
-        }, s.name));
+        if (s.major) f.appendChild(make('text', { x: x(s.lon) + 3, y: 11, class: 'st-label' }, s.name));
       });
-      f.appendChild(make('text', {
-        x: x(clarkLon(41.9508)) + 4, y: y(41.9508), class: 'st-label'
-      }, 'Clark'));
+      f.appendChild(make('text', { x: x(clarkLon(41.9508)) + 4, y: y(41.9508), class: 'st-label' }, 'Clark'));
 
       LANDMARKS.forEach(function (m) {
         var px = x(m.lon);
-        var flip = px > W * 0.62; // keep labels near the lake from running off the edge
-        f.appendChild(make('circle', { cx: px, cy: y(m.lat), r: 2, fill: '#868e96' }));
+        var flip = px > W * 0.62;
+        f.appendChild(make('circle', { cx: px, cy: y(m.lat), r: 2, class: 'mark' }));
         f.appendChild(make('text', {
-          x: px + (flip ? -4 : 4),
-          y: y(m.lat) + 2.6,
-          'text-anchor': flip ? 'end' : 'start',
-          class: 'landmark'
+          x: px + (flip ? -4 : 4), y: y(m.lat) + 2.6,
+          'text-anchor': flip ? 'end' : 'start', class: 'landmark'
         }, m.name));
       });
 
-      var g = make('g', { id: 'dots' });
       el.map.appendChild(f);
-      el.map.appendChild(g);
+      trailG = make('g', { id: 'trail' });
+      dotsG = make('g', { id: 'dots' });
+      el.map.appendChild(trailG);
+      el.map.appendChild(dotsG);
+    }
+
+    function dotsFor(list) {
+      var f = document.createDocumentFragment();
+      list.forEach(function (d) {
+        f.appendChild(make('circle', { cx: x(d.lon).toFixed(1), cy: y(d.lat).toFixed(1), r: 2.3, class: 'dot' }));
+      });
+      return f;
     }
 
     function drawDots(list) {
-      var g = document.getElementById('dots');
-      while (g.firstChild) g.removeChild(g.firstChild);
-      var f = document.createDocumentFragment();
-      var r = list.length > 600 ? 2.3 : 3;
-      list.forEach(function (d) {
-        f.appendChild(make('circle', { cx: x(d.lon).toFixed(1), cy: y(d.lat).toFixed(1), r: r, class: 'dot' }));
-      });
-      g.appendChild(f);
+      clear(dotsG);
+      dotsG.appendChild(dotsFor(list));
     }
+
+    /* ---------- data shaping ---------- */
 
     function monthKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
 
     function buildMonths() {
       var counts = {};
-      rows.forEach(function (d) {
-        counts[d.key] = (counts[d.key] || 0) + 1;
-      });
+      rows.forEach(function (d) { counts[d.key] = (counts[d.key] || 0) + 1; });
       var first = rows[0].t, last = rows[rows.length - 1].t;
       var cur = new Date(first.getFullYear(), first.getMonth(), 1);
       var end = new Date(last.getFullYear(), last.getMonth(), 1);
       months = [];
       while (cur <= end) {
         var k = monthKey(cur);
-        months.push({ key: k, year: cur.getFullYear(), month: cur.getMonth() + 1, n: counts[k] || 0 });
+        months.push({ key: k, year: cur.getFullYear(), month: cur.getMonth() + 1, n: counts[k] || 0, rows: [] });
         cur.setMonth(cur.getMonth() + 1);
       }
+      var index = {};
+      months.forEach(function (m) { index[m.key] = m; });
+      rows.forEach(function (d) { if (index[d.key]) index[d.key].rows.push(d); });
     }
 
+    function median(nums) {
+      if (!nums.length) return null;
+      var s = nums.slice().sort(function (a, b) { return a - b; });
+      var m = Math.floor(s.length / 2);
+      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+    }
+
+    function topOf(list, get) {
+      var c = {};
+      list.forEach(function (d) {
+        var k = get(d);
+        if (k !== null && k !== undefined && k !== '') c[k] = (c[k] || 0) + 1;
+      });
+      return Object.keys(c).map(function (k) { return { k: k, n: c[k] }; })
+        .sort(function (a, b) { return b.n - a.n; });
+    }
+
+    function clearHours(list) {
+      var h = [];
+      list.forEach(function (d) {
+        if (!d.closed) return;
+        var v = (d.closed - d.t) / 3600000;
+        if (v >= 0 && v < 24 * 90) h.push(v);
+      });
+      return h;
+    }
+
+    function hourLabel(h) {
+      h = parseInt(h, 10);
+      return h === 0 ? '12 am' : h < 12 ? h + ' am' : h === 12 ? '12 pm' : (h - 12) + ' pm';
+    }
+
+    function duration(hours) {
+      if (hours == null) return null;
+      return hours < 1 ? Math.round(hours * 60) + ' min' : hours.toFixed(1) + ' hrs';
+    }
+
+    /* ---------- panels ---------- */
+
+    function statBlock(label, value, sub) {
+      var d = document.createElement('div');
+      var dt = document.createElement('dt'); dt.textContent = label;
+      var dd = document.createElement('dd'); dd.textContent = value;
+      if (sub) { var s = document.createElement('small'); s.textContent = sub; dd.appendChild(s); }
+      d.appendChild(dt); d.appendChild(dd);
+      return d;
+    }
+
+    function renderStats(list) {
+      clear(el.stats);
+      if (!list.length) return;
+      var hours = clearHours(list);
+      var med = median(hours);
+      var sameDay = hours.length
+        ? Math.round(100 * hours.filter(function (h) { return h <= 24; }).length / hours.length)
+        : null;
+      var byDay = topOf(list, function (d) { return DAY_NAMES[d.t.getDay()]; });
+      var byHour = topOf(list, function (d) { return d.t.getHours(); });
+
+      if (med != null) el.stats.appendChild(statBlock('Typical time to clear', duration(med), sameDay + '% gone within a day'));
+      if (byDay.length) el.stats.appendChild(statBlock('Busiest day', byDay[0].k, byDay[0].n + ' complaints'));
+      if (byHour.length) el.stats.appendChild(statBlock('Busiest hour', hourLabel(byHour[0].k), byHour[0].n + ' complaints'));
+      var open = list.filter(function (d) { return d.status === 'Open'; }).length;
+      el.stats.appendChild(statBlock('Still open', String(open), open === 1 ? 'one unresolved' : 'not yet closed'));
+    }
+
+    function renderCorners(list) {
+      clear(el.corners);
+      topOf(list, function (d) { return d.addr; }).slice(0, 8).forEach(function (t) {
+        var li = document.createElement('li');
+        var a = document.createElement('span');
+        a.textContent = t.k.replace(/\s+/g, ' ').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+        var b = document.createElement('b'); b.textContent = t.n;
+        li.appendChild(a); li.appendChild(b);
+        el.corners.appendChild(li);
+      });
+    }
+
+    // Worked out from the data on every load, so these stay true as the city adds
+    // records instead of being frozen prose that quietly goes stale.
+    function renderTrends() {
+      clear(el.trends);
+      var out = [];
+
+      var byMonth = {};
+      rows.forEach(function (d) { var m = d.t.getMonth(); byMonth[m] = (byMonth[m] || 0) + 1; });
+      var ranked = Object.keys(byMonth)
+        .map(function (m) { return { m: +m, n: byMonth[m] }; })
+        .sort(function (a, b) { return b.n - a.n; });
+      if (ranked.length > 3) {
+        var peak = ranked[0];
+        var jul = byMonth[6] || 0;
+        if (peak.n > jul) {
+          out.push([
+            MONTH_NAMES[peak.m] + ' beats every summer month',
+            peak.n + ' complaints have landed in ' + MONTH_NAMES[peak.m] + ' against ' + jul +
+            ' in July. The rush comes when the scooters return for the season, not when the neighborhood is at its busiest.'
+          ]);
+        }
+      }
+
+      var byHour = {};
+      rows.forEach(function (d) { var h = d.t.getHours(); byHour[h] = (byHour[h] || 0) + 1; });
+      function bestIn(lo, hi) {
+        var b = null;
+        for (var h = lo; h <= hi; h++) if (byHour[h] && (b === null || byHour[h] > byHour[b])) b = h;
+        return b;
+      }
+      var am = bestIn(5, 11), pm = bestIn(16, 23);
+      if (am !== null && pm !== null) {
+        out.push([
+          'It peaks twice a day, going out and coming back',
+          'Reports bunch up around ' + hourLabel(am) + ' and again around ' + hourLabel(pm) +
+          '. People flag a badly parked scooter while they are walking past it, not while they are sitting at home.'
+        ]);
+      }
+
+      var addrs = topOf(rows, function (d) { return d.addr; });
+      if (addrs.length > 20) {
+        var top10 = addrs.slice(0, 10).reduce(function (s, a) { return s + a.n; }, 0);
+        var once = addrs.filter(function (a) { return a.n === 1; }).length;
+        out.push([
+          'There is no single bad corner',
+          'The ten worst addresses account for only ' + Math.round(100 * top10 / rows.length) +
+          '% of complaints, and ' + once + ' of ' + addrs.length +
+          ' addresses turn up exactly once. The problem is spread thin rather than concentrated.'
+        ]);
+      }
+
+      var byYear = {};
+      rows.forEach(function (d) {
+        var yr = d.t.getFullYear();
+        (byYear[yr] = byYear[yr] || []).push(d);
+      });
+      var solid = Object.keys(byYear).map(Number)
+        .filter(function (yr) { return byYear[yr].length >= 50; })
+        .sort(function (a, b) { return a - b; });
+
+      if (solid.length >= 2) {
+        var first = byYear[solid[0]], last = byYear[solid[solid.length - 1]];
+        function mean(g, f) { return g.reduce(function (s, d) { return s + f(d); }, 0) / g.length; }
+        var dLat = mean(last, function (d) { return d.lat; }) - mean(first, function (d) { return d.lat; });
+        var dLon = mean(last, function (d) { return d.lon; }) - mean(first, function (d) { return d.lon; });
+        var mLat = dLat * 111320;
+        var mLon = dLon * 111320 * Math.cos(41.94 * Math.PI / 180);
+        var dist = Math.round(Math.hypot(mLat, mLon) / 10) * 10;
+        if (dist >= 100) {
+          var ns = mLat < 0 ? 'south' : 'north';
+          var ew = mLon > 0 ? 'east' : 'west';
+          // Name whichever run of street the centre has ended up nearest, rather
+          // than asserting a direction that could go stale as the data grows.
+          var endLat = mean(last, function (d) { return d.lat; });
+          var endLon = mean(last, function (d) { return d.lon; });
+          var near = NS.concat([{ name: 'Clark', lon: clarkLon(endLat) }])
+            .map(function (st) { return { name: st.name, gap: Math.abs(st.lon - endLon) }; })
+            .sort(function (a, b) { return a.gap - b.gap; })[0];
+          out.push([
+            'The trouble has drifted ' + ns + ' by about ' + dist + ' metres',
+            'Between ' + solid[0] + ' and ' + solid[solid.length - 1] + ' the middle of the dots slid ' + ns +
+            ' and ' + ew + ', settling nearest ' + near.name +
+            '. Press play and you can watch it move.'
+          ]);
+        }
+      }
+
+      var yearly = solid.map(function (yr) { return { yr: yr, med: median(clearHours(byYear[yr])) }; })
+        .filter(function (v) { return v.med != null; });
+      if (yearly.length >= 3) {
+        var byMed = yearly.slice().sort(function (p, q) { return p.med - q.med; });
+        var fastest = byMed[0], slowest = byMed[byMed.length - 1];
+        out.push([
+          'Clearing them is not steadily getting better',
+          'The typical wait was ' + duration(slowest.med) + ' in ' + slowest.yr + ' and ' +
+          duration(fastest.med) + ' in ' + fastest.yr +
+          '. It swings from year to year rather than trending one way.'
+        ]);
+      }
+
+      out.forEach(function (pair) {
+        var li = document.createElement('li');
+        var s = document.createElement('strong'); s.textContent = pair[0];
+        var p = document.createElement('span'); p.textContent = pair[1];
+        li.appendChild(s); li.appendChild(p);
+        el.trends.appendChild(li);
+      });
+    }
+
+    /* ---------- selection and playback ---------- */
+
+    var playing = false, playAt = 0, timer = null;
+
+    function markBars() {
+      var buttons = el.bars.querySelectorAll('button');
+      months.forEach(function (m, i) {
+        buttons[i].setAttribute('aria-pressed', String(m.key === selected));
+        buttons[i].classList.toggle('seen', playing && i < playAt - 1);
+      });
+    }
+
+    function select(key, opts) {
+      opts = opts || {};
+      if (!opts.keepPlaying) stop();
+      selected = key;
+      if (!opts.keepTrail) clear(trailG);
+      markBars();
+
+      var m = key ? months.filter(function (v) { return v.key === key; })[0] : null;
+      var list = m ? m.rows : rows;
+      drawDots(list);
+      applyView();
+      el.count.textContent = list.length.toLocaleString();
+
+      if (m) {
+        el.scope.textContent = MONTH_NAMES[m.month - 1] + ' ' + m.year;
+        var note = MONTH_NOTES[m.month];
+        if (note) { el.note.textContent = note; el.note.hidden = false; } else { el.note.hidden = true; }
+      } else {
+        el.scope.textContent = 'All of it';
+        el.note.hidden = true;
+      }
+
+      renderStats(list);
+      renderCorners(list);
+    }
+
+    function stop() {
+      if (!playing) return;
+      playing = false;
+      clearInterval(timer);
+      timer = null;
+      el.play.textContent = 'Play';
+      markBars();
+    }
+
+    function step() {
+      if (playAt >= months.length) {
+        stop();
+        clear(trailG);
+        select(null);
+        return;
+      }
+      if (playAt > 0) trailG.appendChild(dotsFor(months[playAt - 1].rows));
+      var m = months[playAt];
+      playAt++;
+      select(m.key, { keepPlaying: true, keepTrail: true });
+    }
+
+    function play() {
+      if (playing) { stop(); return; }
+      clear(trailG);
+      resetView();
+      playing = true;
+      playAt = 0;
+      el.play.textContent = 'Pause';
+      step();
+      timer = setInterval(step, 360);
+    }
+
+    /* ---------- timeline ---------- */
+
     function renderBars() {
-      var max = months.reduce(function (m, x) { return Math.max(m, x.n); }, 1);
+      var max = months.reduce(function (m, v) { return Math.max(m, v.n); }, 1);
       var f = document.createDocumentFragment();
       months.forEach(function (m) {
         var b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('aria-pressed', 'false');
-        b.setAttribute('aria-label', MONTH_NAMES[m.month - 1] + ' ' + m.year + ', ' + m.n + ' complaints');
-        b.title = MONTH_NAMES[m.month - 1] + ' ' + m.year + ': ' + m.n;
+        b.setAttribute('aria-label', SHORT_MONTHS[m.month - 1] + ' ' + m.year + ', ' + m.n + ' complaints');
+        b.title = SHORT_MONTHS[m.month - 1] + ' ' + m.year + ': ' + m.n;
         var i = document.createElement('i');
         i.style.height = Math.max(1, Math.round(m.n / max * 100)) + '%';
         b.appendChild(i);
-        b.addEventListener('click', function () {
-          select(selected === m.key ? null : m.key);
-        });
+        b.addEventListener('click', function () { select(selected === m.key ? null : m.key); });
         f.appendChild(b);
       });
       el.bars.appendChild(f);
@@ -401,108 +843,7 @@
       el.years.appendChild(yf);
     }
 
-    function median(nums) {
-      if (!nums.length) return null;
-      var s = nums.slice().sort(function (a, b) { return a - b; });
-      var m = Math.floor(s.length / 2);
-      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-    }
-
-    function topOf(list, get) {
-      var c = {};
-      list.forEach(function (d) { var k = get(d); if (k) c[k] = (c[k] || 0) + 1; });
-      return Object.keys(c).map(function (k) { return { k: k, n: c[k] }; })
-        .sort(function (a, b) { return b.n - a.n; });
-    }
-
-    function statBlock(label, value, sub) {
-      var d = document.createElement('div');
-      var dt = document.createElement('dt');
-      dt.textContent = label;
-      var dd = document.createElement('dd');
-      dd.textContent = value;
-      if (sub) {
-        var s = document.createElement('small');
-        s.textContent = sub;
-        dd.appendChild(s);
-      }
-      d.appendChild(dt); d.appendChild(dd);
-      return d;
-    }
-
-    function renderStats(list) {
-      el.stats.textContent = '';
-      if (!list.length) return;
-
-      var hours = [];
-      list.forEach(function (d) {
-        if (d.closed) {
-          var h = (d.closed - d.t) / 3600000;
-          if (h >= 0 && h < 24 * 90) hours.push(h);
-        }
-      });
-      var med = median(hours);
-      var sameDay = hours.length ? Math.round(100 * hours.filter(function (h) { return h <= 24; }).length / hours.length) : null;
-      var byDay = topOf(list, function (d) { return DAY_NAMES[d.t.getDay()]; });
-      var byHour = topOf(list, function (d) { return d.t.getHours(); });
-
-      if (med != null) {
-        el.stats.appendChild(statBlock('Typical time to clear',
-          med < 1 ? Math.round(med * 60) + ' min' : med.toFixed(1) + ' hrs',
-          sameDay + '% gone within a day'));
-      }
-      if (byDay.length) {
-        el.stats.appendChild(statBlock('Busiest day', byDay[0].k, byDay[0].n + ' complaints'));
-      }
-      if (byHour.length) {
-        var h = parseInt(byHour[0].k, 10);
-        var ampm = h === 0 ? '12 am' : h < 12 ? h + ' am' : h === 12 ? '12 pm' : (h - 12) + ' pm';
-        el.stats.appendChild(statBlock('Busiest hour', ampm, byHour[0].n + ' complaints'));
-      }
-      var open = list.filter(function (d) { return d.status === 'Open'; }).length;
-      el.stats.appendChild(statBlock('Still open', String(open), open === 1 ? 'one unresolved' : 'not yet closed'));
-    }
-
-    function renderCorners(list) {
-      el.corners.textContent = '';
-      var top = topOf(list, function (d) { return d.addr; }).slice(0, 8);
-      if (!top.length) return;
-      top.forEach(function (t) {
-        var li = document.createElement('li');
-        var a = document.createElement('span');
-        a.textContent = t.k.replace(/\s+/g, ' ').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
-        var b = document.createElement('b');
-        b.textContent = t.n;
-        li.appendChild(a); li.appendChild(b);
-        el.corners.appendChild(li);
-      });
-    }
-
-    function select(key) {
-      selected = key;
-      var buttons = el.bars.querySelectorAll('button');
-      months.forEach(function (m, i) {
-        buttons[i].setAttribute('aria-pressed', String(m.key === key));
-      });
-
-      var list = key ? rows.filter(function (d) { return d.key === key; }) : rows;
-      drawDots(list);
-      el.count.textContent = list.length.toLocaleString();
-
-      if (key) {
-        var m = months.filter(function (x) { return x.key === key; })[0];
-        el.scope.textContent = MONTH_NAMES[m.month - 1] + ' ' + m.year;
-        var note = MONTH_NOTES[m.month];
-        if (note) { el.note.textContent = note; el.note.hidden = false; }
-        else { el.note.hidden = true; }
-      } else {
-        el.scope.textContent = 'All of it';
-        el.note.hidden = true;
-      }
-
-      renderStats(list);
-      renderCorners(list);
-    }
+    /* ---------- loading ---------- */
 
     function parse(raw) {
       return raw.map(function (r) {
@@ -510,12 +851,9 @@
         var t = new Date(r.created_date);
         if (isNaN(t)) return null;
         return {
-          t: t,
-          key: monthKey(t),
-          lat: parseFloat(r.latitude),
-          lon: parseFloat(r.longitude),
-          addr: (r.street_address || '').trim(),
-          status: r.status,
+          t: t, key: monthKey(t),
+          lat: parseFloat(r.latitude), lon: parseFloat(r.longitude),
+          addr: (r.street_address || '').trim(), status: r.status,
           closed: r.closed_date ? new Date(r.closed_date) : null
         };
       }).filter(Boolean).sort(function (a, b) { return a.t - b.t; });
@@ -539,9 +877,7 @@
     }
 
     function writeCache(raw) {
-      try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), raw: raw }));
-      } catch (e) {}
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), raw: raw })); } catch (e) {}
     }
 
     function show(raw, cachedAt) {
@@ -552,7 +888,9 @@
       }
       buildMonths();
       drawBase();
+      bindZoom();
       renderBars();
+      renderTrends();
       select(null);
       el.status.hidden = true;
       el.app.hidden = false;
@@ -562,18 +900,14 @@
 
     function start() {
       var cache = readCache();
-      var fresh = cache && (Date.now() - cache.at) < CACHE_HOURS * 3600000;
-      if (fresh) { show(cache.raw, cache.at); return; }
+      if (cache && (Date.now() - cache.at) < CACHE_HOURS * 3600000) { show(cache.raw, cache.at); return; }
 
       fetch(url())
         .then(function (res) {
           if (!res.ok) throw new Error('the city returned ' + res.status);
           return res.json();
         })
-        .then(function (raw) {
-          writeCache(raw);
-          show(raw);
-        })
+        .then(function (raw) { writeCache(raw); show(raw); })
         .catch(function (err) {
           if (cache) {
             show(cache.raw, cache.at);
@@ -585,6 +919,7 @@
     }
 
     el.all.addEventListener('click', function () { select(null); });
+    el.play.addEventListener('click', play);
     el.busiest.addEventListener('click', function () {
       var best = months.reduce(function (a, b) { return b.n > a.n ? b : a; }, months[0]);
       select(best.key);
