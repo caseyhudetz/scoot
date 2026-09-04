@@ -8,7 +8,7 @@
   <style>
     :root {
       --bg: #eceef0;
-      --ground: #e0e4e7;
+      --ground: #e3e6e9;
       --lake: #a8c0cc;
       --park: #b9c9ae;
       --street: #ccd1d6;
@@ -40,70 +40,76 @@
 
     figure { margin: 0; }
     .map-wrap {
+      position: relative;
       background: var(--ground);
       border-radius: 3px;
       overflow: hidden;
       touch-action: pan-y;
     }
-    svg.map {
-      display: block;
-      width: 100%;
-      height: auto;
-      --dot-r: 2.3;
-      --label-size: 7.5;
-      --mark-r: 2;
-    }
+    /* Once you are zoomed in, one finger drags the map. At full extent one
+       finger scrolls the page instead, so the map never traps the scroll. */
+    .map-wrap.zoomed { touch-action: none; }
+    svg.map { display: block; width: 100%; height: auto; }
     svg.map.grabbing { cursor: grabbing; }
+
     .st { stroke: var(--street); fill: none; stroke-width: 1.1; vector-effect: non-scaling-stroke; }
     .st.major { stroke: var(--street-major); stroke-width: 1.8; }
     .st-label {
       font-family: system-ui, sans-serif;
       font-weight: 500;
-      font-size: calc(var(--label-size) * 1px);
-      fill: #7c848c;
+      font-size: calc(var(--label-size, 7.5) * 1px);
+      fill: #79818a;
     }
     .landmark {
       font-family: system-ui, sans-serif;
       font-weight: 600;
-      font-size: calc(var(--label-size) * 1px);
-      fill: #6c757d;
+      font-size: calc(var(--label-size, 7.5) * 1px);
+      fill: #69727a;
     }
-    .mark { fill: #868e96; r: var(--mark-r); }
-    .dot { fill: var(--hot); fill-opacity: .5; r: var(--dot-r); }
-    #trail .dot { fill-opacity: .12; }
+    .mark { fill: #7d868e; }
+    .dot { fill: var(--hot); fill-opacity: .72; }
+    #trail circle { fill: #b8622f; fill-opacity: .16; }
+    #heat { transition: opacity .25s; }
 
-    .zoombar {
+    .zoomctl {
+      position: absolute;
+      top: .5rem;
+      right: .5rem;
       display: flex;
-      align-items: center;
-      gap: .35rem;
-      margin-top: .5rem;
-      font-size: .78rem;
-      color: var(--muted);
+      flex-direction: column;
+      gap: .3rem;
     }
-    .zoombar .hint { margin-left: auto; font-variant-numeric: tabular-nums; }
-    .zoombar button {
+    .zoomctl button {
       font: inherit;
-      font-size: .95rem;
+      font-size: 1.05rem;
       line-height: 1;
-      width: 2rem;
-      height: 2rem;
+      width: 2.1rem;
+      height: 2.1rem;
       padding: 0;
-      border: 1px solid var(--street-major);
-      background: transparent;
+      border: 1px solid rgba(21, 24, 27, .16);
+      background: rgba(255, 255, 255, .82);
       color: var(--ink);
-      border-radius: 6px;
+      border-radius: 7px;
       cursor: pointer;
+      -webkit-backdrop-filter: blur(3px);
+      backdrop-filter: blur(3px);
     }
-    .zoombar button.wide { width: auto; padding: 0 .6rem; font-size: .82rem; }
-    .zoombar button[disabled] { opacity: .4; cursor: default; }
-    .zoombar button:focus-visible { outline: 2px solid var(--hot-ink); outline-offset: 2px; }
+    .zoomctl button.small {
+      font-size: .68rem;
+      letter-spacing: .01em;
+      width: auto;
+      height: 1.65rem;
+      padding: 0 .45rem;
+    }
+    .zoomctl button[disabled] { opacity: .35; cursor: default; }
+    .zoomctl button:focus-visible { outline: 2px solid var(--hot-ink); outline-offset: 2px; }
 
     figcaption {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       gap: 1rem;
-      margin-top: .55rem;
+      margin-top: .5rem;
       font-size: .82rem;
       color: var(--muted);
     }
@@ -116,7 +122,7 @@
       margin: 2.2rem 0 .6rem;
     }
 
-    .bars { display: flex; gap: 1px; align-items: flex-end; height: 74px; }
+    .bars { display: flex; gap: 1px; align-items: flex-end; height: 62px; margin-top: .55rem; }
     .bars button {
       flex: 1 1 0;
       min-width: 0;
@@ -132,19 +138,19 @@
     .bars button i {
       display: block;
       width: 100%;
-      background: #97a0a8;
+      background: #9aa3ab;
       min-height: 1px;
       transition: background .12s;
     }
     .bars button:hover i { background: #737d86; }
-    .bars button.seen i { background: #d0a184; }
+    .bars button.seen i { background: #d9a07e; }
     .bars button[aria-pressed="true"] i { background: var(--hot); }
     .bars button:focus-visible { outline: 2px solid var(--hot-ink); outline-offset: 1px; }
 
-    .years { display: flex; margin-top: .3rem; font-size: .7rem; color: #868e96; }
+    .years { display: flex; margin-top: .25rem; font-size: .7rem; color: #868e96; }
     .years span { flex-grow: 0; flex-shrink: 0; }
 
-    .controls { margin-top: .8rem; display: flex; gap: .5rem; flex-wrap: wrap; }
+    .controls { margin-top: .75rem; display: flex; gap: .5rem; flex-wrap: wrap; }
     .controls button {
       font: inherit;
       font-size: .85rem;
@@ -214,22 +220,34 @@
 <body>
   <main>
     <h1>Scoot</h1>
-    <p class="lede">Every e-scooter someone reported as badly parked in East Lakeview. Press play to watch four years go by, or pinch the map to look closer.</p>
+    <p class="lede">Every e-scooter someone reported as badly parked in East Lakeview. Press play to watch four years go by, or zoom in on your own block.</p>
 
     <p id="status" aria-live="polite">Loading complaints from the city.</p>
 
     <div id="app" hidden>
       <figure>
-        <div class="map-wrap">
+        <div class="map-wrap" id="wrap">
           <svg class="map" id="map" viewBox="0 0 380 316" role="img" aria-labelledby="maptitle">
             <title id="maptitle">Map of East Lakeview with a dot for each e-scooter complaint</title>
+            <defs>
+              <filter id="soften" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="6.5"/>
+              </filter>
+              <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="2.2" result="b"/>
+                <feMerge>
+                  <feMergeNode in="b"/>
+                  <feMergeNode in="b"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
           </svg>
-        </div>
-        <div class="zoombar">
-          <button type="button" id="zin" aria-label="Zoom in">+</button>
-          <button type="button" id="zout" aria-label="Zoom out">&minus;</button>
-          <button type="button" id="zreset" class="wide" disabled>Reset</button>
-          <span class="hint" id="zhint">Pinch or scroll to zoom</span>
+          <div class="zoomctl">
+            <button type="button" id="zin" aria-label="Zoom in">+</button>
+            <button type="button" id="zout" aria-label="Zoom out" disabled>&minus;</button>
+            <button type="button" id="zreset" class="small" disabled>Reset</button>
+          </div>
         </div>
         <figcaption>
           <span id="scope">All of it</span>
@@ -237,8 +255,7 @@
         </figcaption>
       </figure>
 
-      <h2>Complaints by month</h2>
-      <div class="bars" id="bars" role="group" aria-label="Complaints by month, tap to filter the map"></div>
+      <div class="bars" id="bars" role="group" aria-label="Complaints by month, tap one to filter the map"></div>
       <div class="years" id="years" aria-hidden="true"></div>
       <div class="controls">
         <button type="button" id="play" class="primary">Play</button>
@@ -319,14 +336,16 @@
     var SVGNS = 'http://www.w3.org/2000/svg';
 
     var el = {};
-    ['status', 'app', 'map', 'scope', 'count', 'bars', 'years', 'note', 'stats', 'trends',
-     'corners', 'freshness', 'all', 'busiest', 'play', 'zin', 'zout', 'zreset', 'zhint'
+    ['status', 'app', 'map', 'wrap', 'scope', 'count', 'bars', 'years', 'note', 'stats', 'trends',
+     'corners', 'freshness', 'all', 'busiest', 'play', 'zin', 'zout', 'zreset'
     ].forEach(function (id) { el[id] = document.getElementById(id); });
 
     var rows = [];
     var months = [];
     var selected = null;
-    var dotsG, trailG;
+    var heatG, trailG, dotsG, markEls = [];
+    var ewLabels = [], nsLabels = [];
+    var dotEls = [], trailEls = [];
 
     function x(lon) { return (lon - LON_MIN) / (LON_MAX - LON_MIN) * W; }
     function y(lat) { return (LAT_MAX - lat) / (LAT_MAX - LAT_MIN) * H; }
@@ -343,20 +362,52 @@
     /* ---------- zoom and pan ---------- */
 
     var view = { x: 0, y: 0, w: W, h: H };
+    var radiusQueued = false;
 
-    function applyView() {
+    function zoomLevel() { return W / view.w; }
+
+    // Radius is written straight onto each circle. Setting it through a CSS custom
+    // property looked fine in Chrome but is not valid CSS, so it silently did
+    // nothing in other browsers and the dots never rescaled.
+    function applyRadius() {
+      radiusQueued = false;
+      var k = zoomLevel();
+      var r = Math.max(0.32, (selected ? 3.2 : 2.3) / k).toFixed(2);
+      var tr = Math.max(0.28, 2.0 / k).toFixed(2);
+      var mr = (2 / k).toFixed(2);
+      var i;
+      for (i = 0; i < dotEls.length; i++) dotEls[i].setAttribute('r', r);
+      for (i = 0; i < trailEls.length; i++) trailEls[i].setAttribute('r', tr);
+      for (i = 0; i < markEls.length; i++) markEls[i].setAttribute('r', mr);
+    }
+
+    function queueRadius() {
+      if (radiusQueued) return;
+      radiusQueued = true;
+      requestAnimationFrame(applyRadius);
+    }
+
+    function applyView(immediate) {
       el.map.setAttribute('viewBox',
         view.x.toFixed(2) + ' ' + view.y.toFixed(2) + ' ' + view.w.toFixed(2) + ' ' + view.h.toFixed(2));
-      var k = W / view.w;
-      // Counter scale, so dots, labels and markers hold a steady size on screen
-      // instead of ballooning as you zoom in.
-      el.map.style.setProperty('--dot-r', Math.max(0.3, (selected ? 3 : 2.3) / k).toFixed(2));
+      var k = zoomLevel();
       el.map.style.setProperty('--label-size', (7.5 / k).toFixed(2));
-      el.map.style.setProperty('--mark-r', (2 / k).toFixed(2));
+      // Keep the street names against the visible edge, otherwise they scroll off
+      // as soon as you zoom in and you lose track of which street is which.
+      var i;
+      for (i = 0; i < ewLabels.length; i++) {
+        ewLabels[i].el.setAttribute('x', (view.x + 4 / k).toFixed(2));
+        ewLabels[i].el.setAttribute('y', (y(ewLabels[i].lat) - 3 / k).toFixed(2));
+      }
+      for (i = 0; i < nsLabels.length; i++) {
+        nsLabels[i].el.setAttribute('x', (x(nsLabels[i].lon) + 3 / k).toFixed(2));
+        nsLabels[i].el.setAttribute('y', (view.y + 11 / k).toFixed(2));
+      }
       var zoomed = k > 1.01;
+      el.wrap.classList.toggle('zoomed', zoomed);
       el.zreset.disabled = !zoomed;
       el.zout.disabled = !zoomed;
-      el.zhint.textContent = zoomed ? (Math.round(k * 10) / 10) + 'x' : 'Pinch or scroll to zoom';
+      if (immediate) applyRadius(); else queueRadius();
     }
 
     function clampView() {
@@ -386,7 +437,7 @@
 
     function resetView() {
       view = { x: 0, y: 0, w: W, h: H };
-      applyView();
+      applyView(true);
     }
 
     function bindZoom() {
@@ -409,11 +460,12 @@
 
       el.map.addEventListener('pointerdown', function (e) {
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        // One finger still scrolls the page. Two fingers drive the map.
-        if (pointers.size === 1 && e.pointerType === 'mouse') {
+        // A mouse can always drag. A finger drags once you are zoomed in, which is
+        // when there is somewhere to drag to and the page no longer needs the scroll.
+        if (pointers.size === 1 && (e.pointerType === 'mouse' || zoomLevel() > 1.01)) {
           dragging = true;
           lastPt = { x: e.clientX, y: e.clientY };
-          el.map.setPointerCapture(e.pointerId);
+          try { el.map.setPointerCapture(e.pointerId); } catch (err) {}
           el.map.classList.add('grabbing');
         }
       });
@@ -425,6 +477,7 @@
 
         if (pointers.size >= 2) {
           e.preventDefault();
+          dragging = false;
           var pts = [];
           pointers.forEach(function (v) { if (pts.length < 2) pts.push(v); });
           var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -442,6 +495,7 @@
         }
 
         if (dragging && lastPt) {
+          e.preventDefault();
           view.x -= (e.clientX - lastPt.x) / r.width * view.w;
           view.y -= (e.clientY - lastPt.y) / r.height * view.h;
           lastPt = { x: e.clientX, y: e.clientY };
@@ -463,8 +517,8 @@
         el.map.addEventListener(t, release);
       });
 
-      el.zin.addEventListener('click', function () { zoomAt(1.6, view.x + view.w / 2, view.y + view.h / 2); });
-      el.zout.addEventListener('click', function () { zoomAt(1 / 1.6, view.x + view.w / 2, view.y + view.h / 2); });
+      el.zin.addEventListener('click', function () { zoomAt(1.7, view.x + view.w / 2, view.y + view.h / 2); });
+      el.zout.addEventListener('click', function () { zoomAt(1 / 1.7, view.x + view.w / 2, view.y + view.h / 2); });
       el.zreset.addEventListener('click', resetView);
     }
 
@@ -483,54 +537,105 @@
            ' L ' + x(-87.6392) + ' ' + y(LAT_MAX) + ' Z',
         fill: 'var(--park)', 'fill-opacity': '.85'
       }));
+      el.map.appendChild(f);
 
-      NS.forEach(function (s) {
-        f.appendChild(make('line', { x1: x(s.lon), y1: 0, x2: x(s.lon), y2: H, class: 'st' + (s.major ? ' major' : '') }));
+      // Heat first, then streets on top of it, so the roads stay readable through
+      // the wash of colour.
+      heatG = make('g', { id: 'heat', filter: 'url(#soften)' });
+      el.map.appendChild(heatG);
+
+      var s = document.createDocumentFragment();
+      NS.forEach(function (st) {
+        s.appendChild(make('line', { x1: x(st.lon), y1: 0, x2: x(st.lon), y2: H, class: 'st' + (st.major ? ' major' : '') }));
       });
-      EW.forEach(function (s) {
-        f.appendChild(make('line', { x1: 0, y1: y(s.lat), x2: W, y2: y(s.lat), class: 'st' + (s.major ? ' major' : '') }));
+      EW.forEach(function (st) {
+        s.appendChild(make('line', { x1: 0, y1: y(st.lat), x2: W, y2: y(st.lat), class: 'st' + (st.major ? ' major' : '') }));
       });
-      f.appendChild(make('line', {
+      s.appendChild(make('line', {
         x1: x(clarkLon(LAT_MIN)), y1: y(LAT_MIN),
         x2: x(clarkLon(LAT_MAX)), y2: y(LAT_MAX), class: 'st major'
       }));
-
-      EW.forEach(function (s) {
-        if (s.major) f.appendChild(make('text', { x: 4, y: y(s.lat) - 3, class: 'st-label' }, s.name));
+      ewLabels = []; nsLabels = [];
+      EW.forEach(function (st) {
+        if (!st.major) return;
+        var t = make('text', { x: 4, y: y(st.lat) - 3, class: 'st-label' }, st.name);
+        ewLabels.push({ el: t, lat: st.lat });
+        s.appendChild(t);
       });
-      NS.forEach(function (s) {
-        if (s.major) f.appendChild(make('text', { x: x(s.lon) + 3, y: 11, class: 'st-label' }, s.name));
+      NS.forEach(function (st) {
+        if (!st.major) return;
+        var t = make('text', { x: x(st.lon) + 3, y: 11, class: 'st-label' }, st.name);
+        nsLabels.push({ el: t, lon: st.lon });
+        s.appendChild(t);
       });
-      f.appendChild(make('text', { x: x(clarkLon(41.9508)) + 4, y: y(41.9508), class: 'st-label' }, 'Clark'));
+      s.appendChild(make('text', { x: x(clarkLon(41.9508)) + 4, y: y(41.9508), class: 'st-label' }, 'Clark'));
 
+      markEls = [];
       LANDMARKS.forEach(function (m) {
         var px = x(m.lon);
         var flip = px > W * 0.62;
-        f.appendChild(make('circle', { cx: px, cy: y(m.lat), r: 2, class: 'mark' }));
-        f.appendChild(make('text', {
+        var c = make('circle', { cx: px, cy: y(m.lat), r: 2, class: 'mark' });
+        markEls.push(c);
+        s.appendChild(c);
+        s.appendChild(make('text', {
           x: px + (flip ? -4 : 4), y: y(m.lat) + 2.6,
           'text-anchor': flip ? 'end' : 'start', class: 'landmark'
         }, m.name));
       });
+      el.map.appendChild(s);
 
-      el.map.appendChild(f);
       trailG = make('g', { id: 'trail' });
       dotsG = make('g', { id: 'dots' });
       el.map.appendChild(trailG);
       el.map.appendChild(dotsG);
     }
 
-    function dotsFor(list) {
+    // A coarse density grid, blurred hard, reading as a soft wash under the dots.
+    // Built once from every complaint, because density only means something across
+    // the whole run rather than inside one thin month.
+    function drawHeat() {
+      var CELL = 9;
+      var grid = {};
+      var max = 0;
+      rows.forEach(function (d) {
+        var cx = Math.floor(x(d.lon) / CELL), cy = Math.floor(y(d.lat) / CELL);
+        var k = cx + ':' + cy;
+        grid[k] = (grid[k] || 0) + 1;
+        if (grid[k] > max) max = grid[k];
+      });
+      if (!max) return;
+
+      var lo = [244, 199, 160], hi = [186, 62, 8];
+      var f = document.createDocumentFragment();
+      Object.keys(grid).forEach(function (k) {
+        var parts = k.split(':');
+        var t = Math.pow(grid[k] / max, 0.55);
+        var col = 'rgb(' + lo.map(function (c, i) { return Math.round(c + (hi[i] - c) * t); }).join(',') + ')';
+        f.appendChild(make('circle', {
+          cx: (+parts[0] + 0.5) * CELL,
+          cy: (+parts[1] + 0.5) * CELL,
+          r: CELL * 1.25,
+          fill: col,
+          'fill-opacity': (0.08 + 0.4 * t).toFixed(3)
+        }));
+      });
+      heatG.appendChild(f);
+    }
+
+    function dotsFor(list, sink) {
       var f = document.createDocumentFragment();
       list.forEach(function (d) {
-        f.appendChild(make('circle', { cx: x(d.lon).toFixed(1), cy: y(d.lat).toFixed(1), r: 2.3, class: 'dot' }));
+        var c = make('circle', { cx: x(d.lon).toFixed(1), cy: y(d.lat).toFixed(1), r: 2.3, class: 'dot' });
+        sink.push(c);
+        f.appendChild(c);
       });
       return f;
     }
 
     function drawDots(list) {
       clear(dotsG);
-      dotsG.appendChild(dotsFor(list));
+      dotEls = [];
+      dotsG.appendChild(dotsFor(list, dotEls));
     }
 
     /* ---------- data shaping ---------- */
@@ -693,28 +798,25 @@
         .sort(function (a, b) { return a - b; });
 
       if (solid.length >= 2) {
-        var first = byYear[solid[0]], last = byYear[solid[solid.length - 1]];
+        var firstY = byYear[solid[0]], lastY = byYear[solid[solid.length - 1]];
         function mean(g, f) { return g.reduce(function (s, d) { return s + f(d); }, 0) / g.length; }
-        var dLat = mean(last, function (d) { return d.lat; }) - mean(first, function (d) { return d.lat; });
-        var dLon = mean(last, function (d) { return d.lon; }) - mean(first, function (d) { return d.lon; });
+        var dLat = mean(lastY, function (d) { return d.lat; }) - mean(firstY, function (d) { return d.lat; });
+        var dLon = mean(lastY, function (d) { return d.lon; }) - mean(firstY, function (d) { return d.lon; });
         var mLat = dLat * 111320;
         var mLon = dLon * 111320 * Math.cos(41.94 * Math.PI / 180);
         var dist = Math.round(Math.hypot(mLat, mLon) / 10) * 10;
         if (dist >= 100) {
           var ns = mLat < 0 ? 'south' : 'north';
           var ew = mLon > 0 ? 'east' : 'west';
-          // Name whichever run of street the centre has ended up nearest, rather
-          // than asserting a direction that could go stale as the data grows.
-          var endLat = mean(last, function (d) { return d.lat; });
-          var endLon = mean(last, function (d) { return d.lon; });
+          var endLat = mean(lastY, function (d) { return d.lat; });
+          var endLon = mean(lastY, function (d) { return d.lon; });
           var near = NS.concat([{ name: 'Clark', lon: clarkLon(endLat) }])
             .map(function (st) { return { name: st.name, gap: Math.abs(st.lon - endLon) }; })
             .sort(function (a, b) { return a.gap - b.gap; })[0];
           out.push([
             'The trouble has drifted ' + ns + ' by about ' + dist + ' metres',
             'Between ' + solid[0] + ' and ' + solid[solid.length - 1] + ' the middle of the dots slid ' + ns +
-            ' and ' + ew + ', settling nearest ' + near.name +
-            '. Press play and you can watch it move.'
+            ' and ' + ew + ', settling nearest ' + near.name + '. Press play and you can watch it move.'
           ]);
         }
       }
@@ -757,13 +859,17 @@
       opts = opts || {};
       if (!opts.keepPlaying) stop();
       selected = key;
-      if (!opts.keepTrail) clear(trailG);
+      if (!opts.keepTrail) { clear(trailG); trailEls = []; }
       markBars();
 
       var m = key ? months.filter(function (v) { return v.key === key; })[0] : null;
       var list = m ? m.rows : rows;
       drawDots(list);
-      applyView();
+      // A single month is a thin scatter, so the heat wash drops back to a ghost of
+      // the full run rather than disappearing and leaving the map bare.
+      heatG.style.opacity = m ? '0.4' : '1';
+      dotsG.setAttribute('filter', m ? 'url(#glow)' : '');
+      applyView(true);
       el.count.textContent = list.length.toLocaleString();
 
       if (m) {
@@ -792,10 +898,11 @@
       if (playAt >= months.length) {
         stop();
         clear(trailG);
+        trailEls = [];
         select(null);
         return;
       }
-      if (playAt > 0) trailG.appendChild(dotsFor(months[playAt - 1].rows));
+      if (playAt > 0) trailG.appendChild(dotsFor(months[playAt - 1].rows, trailEls));
       var m = months[playAt];
       playAt++;
       select(m.key, { keepPlaying: true, keepTrail: true });
@@ -804,6 +911,7 @@
     function play() {
       if (playing) { stop(); return; }
       clear(trailG);
+      trailEls = [];
       resetView();
       playing = true;
       playAt = 0;
@@ -888,6 +996,7 @@
       }
       buildMonths();
       drawBase();
+      drawHeat();
       bindZoom();
       renderBars();
       renderTrends();
