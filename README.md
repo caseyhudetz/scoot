@@ -1,16 +1,14 @@
-# CHANGE-ME
+# Scoot
 
-One sentence about what this does. Second sentence about who it is for.
+Scoot maps every e-scooter that someone in East Lakeview reported as badly parked, using Chicago 311 complaints going back to 2022. It is for anyone who has squeezed past a scooter dumped across the sidewalk and wondered whether it is just their block.
 
-Part of [Lakeview Labs](https://lakeview-labs.caseymhudetz.workers.dev).
-
-## Starting a new app from this template
-1. On github.com open `caseyhudetz/lab-template`, choose **Use this template**, then **Create a new repository**. Name it, make it public.
-2. In the Cloudflare dashboard: **Workers & Pages**, **Create**, **Import an existing Git repository**, pick the new repo, **Deploy**. That connects Workers Builds so every later push deploys itself. You only do this once per app.
-3. Open the new repo at [claude.ai/code](https://claude.ai/code) and run `/new-app`. It asks what you are building and handles the rest.
-4. Add the finished app to the index page in the `lakeview-labs` repo.
-
-The address follows the repo name. A repo called `ward-44-trash` lands at `ward-44-trash.caseymhudetz.workers.dev`.
+Live at [scoot.caseymhudetz.workers.dev](https://scoot.caseymhudetz.workers.dev). Part of [Lakeview Labs](https://lakeview-labs.caseymhudetz.workers.dev).
 
 ## How it works
-Single standalone `public/index.html`, no backend. Deployed to Cloudflare Workers as static assets. Every push to `main` deploys automatically.
+Single standalone `public/index.html`, no backend. It calls the Chicago Data Portal directly from the browser and keeps the response in `localStorage` for six hours, so a second visit draws instantly. Deployed to Cloudflare Workers as static assets. Every push to `main` deploys automatically.
+
+## About the map
+There is no map library and no tiles. The basemap is inline SVG, and the street positions were measured from the coordinates the city attaches to these very complaints. Clark Street is a least squares fit through 129 complaint addresses on Clark, which is why the diagonal lands where it does.
+
+## Notes on the data
+Chicago publishes no general noise or nuisance complaints, so this uses `E-Scooter Parking Complaint` from the 311 service request dataset, filtered to Ward 44. That is about 1,200 records since June 2022. The month notes next to the timeline say what else was happening in the neighborhood. They are context, not a claim about cause.
