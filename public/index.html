@@ -27,7 +27,7 @@
       color: var(--ink);
       background: var(--bg);
     }
-    main { max-width: 34rem; margin: 0 auto; padding: 1.5rem 1.1rem 4rem; }
+    main { --pad: 1.1rem; max-width: 34rem; margin: 0 auto; padding: 1.5rem var(--pad) 4rem; }
 
     h1 {
       font-size: 2.6rem;
@@ -42,13 +42,20 @@
     .map-wrap {
       position: relative;
       background: var(--ground);
-      border-radius: 3px;
       overflow: hidden;
-      touch-action: pan-y;
+      /* Runs to the edges of the screen. The map is the point of the page, so it
+         gets the full width rather than sitting inside the text margin. */
+      margin-left: calc(-1 * var(--pad));
+      margin-right: calc(-1 * var(--pad));
+      /* Every touch on the map belongs to the map. Handing vertical drags back to
+         the browser made it cancel our pointers mid pinch, which is why zooming
+         by hand barely worked. Scroll the page from above or below it. */
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
     }
-    /* Once you are zoomed in, one finger drags the map. At full extent one
-       finger scrolls the page instead, so the map never traps the scroll. */
-    .map-wrap.zoomed { touch-action: none; }
     svg.map { display: block; width: 100%; height: auto; }
     svg.map.grabbing { cursor: grabbing; }
 
@@ -104,16 +111,24 @@
     .zoomctl button[disabled] { opacity: .35; cursor: default; }
     .zoomctl button:focus-visible { outline: 2px solid var(--hot-ink); outline-offset: 2px; }
 
-    figcaption {
+    figcaption { margin-top: .5rem; font-size: .82rem; color: var(--muted); }
+    figcaption .capline {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       gap: 1rem;
-      margin-top: .5rem;
-      font-size: .82rem;
-      color: var(--muted);
     }
     figcaption b { color: var(--ink); font-variant-numeric: tabular-nums; }
+    /* Fixed height whether or not this month has a note, so picking along the
+       timeline never shoves the rest of the page up and down. */
+    figcaption .capnote {
+      display: block;
+      margin-top: .15rem;
+      min-height: 2.5em;
+      line-height: 1.25;
+      font-size: .78rem;
+      color: #7b838b;
+    }
 
     h2 {
       font-size: .82rem;
@@ -163,14 +178,6 @@
     }
     .controls button.primary { background: var(--hot); border-color: var(--hot); color: #fff; }
     .controls button:focus-visible { outline: 2px solid var(--hot-ink); outline-offset: 2px; }
-
-    .note {
-      margin: 1rem 0 0;
-      padding-left: .8rem;
-      border-left: 2px solid var(--hot);
-      color: var(--muted);
-      font-size: .92rem;
-    }
 
     dl.stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem .8rem; }
     dl.stats > div { min-width: 0; }
@@ -250,8 +257,11 @@
           </div>
         </div>
         <figcaption>
-          <span id="scope">All of it</span>
-          <span><b id="count">0</b> complaints</span>
+          <span class="capline">
+            <span id="scope">All of it</span>
+            <span><b id="count">0</b> complaints</span>
+          </span>
+          <span class="capnote" id="note"></span>
         </figcaption>
       </figure>
 
@@ -262,7 +272,6 @@
         <button type="button" id="all">Every month</button>
         <button type="button" id="busiest">Busiest month</button>
       </div>
-      <p class="note" id="note" hidden></p>
 
       <h2>What the numbers say</h2>
       <dl class="stats" id="stats"></dl>
@@ -320,14 +329,14 @@
     ];
 
     var MONTH_NOTES = {
-      1: 'Deep winter. Most scooters are off the street entirely.',
-      2: 'Still the off season, so anything reported is unusual.',
-      4: 'Scooters come back out, and the Cubs open at Wrigley just north of Addison.',
-      6: 'The pride parade runs up Broadway and Halsted on the last Sunday.',
-      7: 'Peak lakefront season along the harbor and the beaches.',
+      1: 'Deep winter. Most scooters are off the street.',
+      2: 'Still the off season.',
+      4: 'Scooters return, and the Cubs open at Wrigley.',
+      6: 'The pride parade runs up Broadway and Halsted.',
+      7: 'Peak season along the harbor and the beaches.',
       8: 'Market Days takes over Halsted for a weekend.',
-      10: 'Halloween on Halsted closes the street at the end of the month.',
-      12: 'Fleets start coming off the street for the winter.'
+      10: 'Halloween on Halsted closes the street.',
+      12: 'Fleets start coming off the street for winter.'
     };
 
     var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -445,6 +454,9 @@
       var lastPinch = null;
       var dragging = false;
       var lastPt = null;
+      var lastTap = 0;
+
+      function rect() { return el.map.getBoundingClientRect(); }
 
       el.map.addEventListener('wheel', function (e) {
         e.preventDefault();
@@ -452,50 +464,46 @@
         zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, p.x, p.y);
       }, { passive: false });
 
-      el.map.addEventListener('dblclick', function (e) {
-        e.preventDefault();
-        var p = toView(e.clientX, e.clientY);
-        zoomAt(1.8, p.x, p.y);
-      });
-
       el.map.addEventListener('pointerdown', function (e) {
+        // Capture every pointer, not just the first. A finger that wanders off the
+        // map used to drop out of the gesture and strand the pinch half done.
+        try { el.map.setPointerCapture(e.pointerId); } catch (err) {}
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        // A mouse can always drag. A finger drags once you are zoomed in, which is
-        // when there is somewhere to drag to and the page no longer needs the scroll.
-        if (pointers.size === 1 && (e.pointerType === 'mouse' || zoomLevel() > 1.01)) {
+        if (pointers.size === 1) {
           dragging = true;
           lastPt = { x: e.clientX, y: e.clientY };
-          try { el.map.setPointerCapture(e.pointerId); } catch (err) {}
           el.map.classList.add('grabbing');
+        } else {
+          dragging = false;
+          lastPt = null;
         }
       });
 
       el.map.addEventListener('pointermove', function (e) {
         if (!pointers.has(e.pointerId)) return;
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        var r = el.map.getBoundingClientRect();
+        var r = rect();
 
         if (pointers.size >= 2) {
-          e.preventDefault();
-          dragging = false;
           var pts = [];
           pointers.forEach(function (v) { if (pts.length < 2) pts.push(v); });
           var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
           var mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
           if (lastPinch && lastPinch.dist > 0) {
-            var c = toView(lastPinch.mid.x, lastPinch.mid.y);
-            zoomAt(dist / lastPinch.dist, c.x, c.y);
+            // Pan so the midpoint follows the fingers, then scale about where the
+            // fingers are now. Anchoring on the previous midpoint and panning as
+            // well counted the movement twice, so the map skidded out from under you.
             view.x -= (mid.x - lastPinch.mid.x) / r.width * view.w;
             view.y -= (mid.y - lastPinch.mid.y) / r.height * view.h;
             clampView();
-            applyView();
+            var c = toView(mid.x, mid.y);
+            zoomAt(dist / lastPinch.dist, c.x, c.y);
           }
           lastPinch = { dist: dist, mid: mid };
           return;
         }
 
         if (dragging && lastPt) {
-          e.preventDefault();
           view.x -= (e.clientX - lastPt.x) / r.width * view.w;
           view.y -= (e.clientY - lastPt.y) / r.height * view.h;
           lastPt = { x: e.clientX, y: e.clientY };
@@ -511,10 +519,31 @@
           dragging = false;
           lastPt = null;
           el.map.classList.remove('grabbing');
+        } else if (pointers.size === 1) {
+          // Lifting one finger out of a pinch hands over to a plain drag rather
+          // than freezing until you let go of everything.
+          var only = null;
+          pointers.forEach(function (v) { only = v; });
+          dragging = true;
+          lastPt = { x: only.x, y: only.y };
         }
       }
-      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) {
+      // Deliberately not pointerleave. With capture we keep the gesture even when
+      // a finger crosses the edge, which is easy to do on a map this size.
+      ['pointerup', 'pointercancel'].forEach(function (t) {
         el.map.addEventListener(t, release);
+      });
+
+      // Double tap to zoom, since iOS will not fire dblclick on the SVG.
+      el.map.addEventListener('pointerup', function (e) {
+        var now = Date.now();
+        if (now - lastTap < 320) {
+          var p = toView(e.clientX, e.clientY);
+          zoomAt(1.9, p.x, p.y);
+          lastTap = 0;
+        } else {
+          lastTap = now;
+        }
       });
 
       el.zin.addEventListener('click', function () { zoomAt(1.7, view.x + view.w / 2, view.y + view.h / 2); });
@@ -573,13 +602,16 @@
       markEls = [];
       LANDMARKS.forEach(function (m) {
         var px = x(m.lon);
-        var flip = px > W * 0.62;
         var c = make('circle', { cx: px, cy: y(m.lat), r: 2, class: 'mark' });
         markEls.push(c);
         s.appendChild(c);
+        // A label out toward the lake is pinned to the right edge, which keeps it
+        // clear of both the frame and the busiest run of dots.
+        var edge = px > W * 0.7;
         s.appendChild(make('text', {
-          x: px + (flip ? -4 : 4), y: y(m.lat) + 2.6,
-          'text-anchor': flip ? 'end' : 'start', class: 'landmark'
+          x: edge ? W - 3 : px + 4,
+          y: y(m.lat) + 2.6,
+          'text-anchor': edge ? 'end' : 'start', class: 'landmark'
         }, m.name));
       });
       el.map.appendChild(s);
@@ -874,11 +906,10 @@
 
       if (m) {
         el.scope.textContent = MONTH_NAMES[m.month - 1] + ' ' + m.year;
-        var note = MONTH_NOTES[m.month];
-        if (note) { el.note.textContent = note; el.note.hidden = false; } else { el.note.hidden = true; }
+        el.note.textContent = MONTH_NOTES[m.month] || '';
       } else {
         el.scope.textContent = 'All of it';
-        el.note.hidden = true;
+        el.note.textContent = 'Four years of complaints at once. Pick a month, or press play.';
       }
 
       renderStats(list);

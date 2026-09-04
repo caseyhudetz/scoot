@@ -8,7 +8,7 @@ Live at [scoot.caseymhudetz.workers.dev](https://scoot.caseymhudetz.workers.dev)
 Single standalone `public/index.html`, no backend. It calls the Chicago Data Portal directly from the browser and keeps the response in `localStorage` for six hours, so a second visit draws instantly. Deployed to Cloudflare Workers as static assets. Every push to `main` deploys automatically.
 
 ## What you can do with it
-Press play and the map steps through every month since June 2022, keeping a faint trail of everything already reported, so you can watch the centre of the problem drift. Zoom with a pinch, a scroll or the buttons on the map, then drag with one finger to move around. A soft density wash sits under the dots, dropping back to a ghost when you pick a single month so a thin scatter still has something to sit against. Tapping any month on the timeline filters the map to it.
+Press play and the map steps through every month since June 2022, keeping a faint trail of everything already reported, so you can watch the centre of the problem drift. The map runs full width and owns every touch that lands on it, so pinch, one finger drag and double tap all work. Scroll the page from above or below it. A soft density wash sits under the dots, dropping back to a ghost when you pick a single month so a thin scatter still has something to sit against. Tapping any month on the timeline filters the map to it.
 
 ## About the map
 There is no map library and no tiles. The basemap is inline SVG, and the street positions were measured from the coordinates the city attaches to these very complaints. Clark Street is a least squares fit through 129 complaint addresses on Clark, which is why the diagonal lands where it does.
