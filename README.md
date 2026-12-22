@@ -2,7 +2,7 @@
 
 Scoot maps every e-scooter that someone in East Lakeview reported as badly parked, using Chicago 311 complaints going back to 2022. It is for anyone who has squeezed past a scooter dumped across the sidewalk and wondered whether it is just their block.
 
-Live at [scoot.caseymhudetz.workers.dev](https://scoot.caseymhudetz.workers.dev). Part of [Lakeview Labs](https://lakeview-labs.caseymhudetz.workers.dev).
+Live at [scoot.hudetz.workers.dev](https://scoot.hudetz.workers.dev). Part of [Lakeview Labs](https://lakeview-labs.hudetz.workers.dev).
 
 ## How it works
 Single standalone `public/index.html`, no backend. It calls the Chicago Data Portal directly from the browser and keeps the response in `localStorage` for six hours, so a second visit draws instantly. Deployed to Cloudflare Workers as static assets. Every push to `main` deploys automatically.
