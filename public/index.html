@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* lakeview:start v4
+/* lakeview:start v6
    The shared look for every Lakeview app. Source of truth:
    github.com/caseyhudetz/lab-template/blob/main/design/lakeview.css
    Do not edit this copy. Change the source, then run design/sync.mjs. */
@@ -179,6 +179,83 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .leaflet-container .leaflet-tooltip { border: 0; border-radius: var(--radius-sm); background: var(--ink); color: var(--surface); box-shadow: none; font: 500 12px/16px var(--font-body); }
 .leaflet-container .leaflet-tooltip::before { display: none; }
 
+/* page layout: the same order on every app.
+   lv-bar, then lv-page holding lv-ask (question + lv-find), lv-stage (map + lv-key),
+   lv-figure, lv-rows and lv-act, then lv-more and lv-foot with lv-apps.
+   One column on a phone. From 900px the map sits beside everything else. */
+.lv-page { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); }
+.lv-ask, .lv-figure, .lv-top, .lv-act { padding: var(--space-4); }
+.lv-ask { display: grid; gap: var(--space-3); }
+.lv-find { position: relative; display: flex; gap: var(--space-2); }
+.lv-find .lv-field { flex: 1; min-width: 0; }
+.lv-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border: 1.5px solid var(--edge);
+  border-radius: var(--radius-md); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.lv-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lv-sugg {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 1300; margin-top: 4px; max-height: 320px; overflow: auto;
+  background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--radius-md); box-shadow: var(--shadow-1);
+}
+.lv-sugg[hidden] { display: none; }
+.lv-sugg button { display: block; width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+.lv-sugg button:hover, .lv-sugg button:focus-visible { background: var(--wash); }
+.lv-say { margin: 0; font: 400 14px/20px var(--font-body); color: var(--alert); }
+.lv-say:empty { display: none; }
+.lv-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-4); font: 400 14px/20px var(--font-body); }
+.lv-key span { display: inline-flex; align-items: center; gap: 6px; }
+.lv-key i { width: 10px; height: 10px; border-radius: 50%; }
+/* the map's frame, its floating buttons and the timeline under it */
+.lv-map { position: relative; height: 330px; overflow: hidden; background: var(--map-land); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.lv-mapctl { position: absolute; right: 12px; bottom: 12px; z-index: 900; display: flex; flex-direction: column; gap: var(--space-2); }
+.lv-mapctl .lv-mapbtn--all { position: absolute; right: 52px; bottom: 0; width: auto; padding: 0 var(--space-3); font-size: 14px; white-space: nowrap; }
+.lv-mapbtn[hidden], .lv-btn[hidden] { display: none; }
+.lv-time { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); align-items: center; padding: var(--space-3) var(--space-4) var(--space-4); border-top: 1px solid var(--line); }
+.lv-time > .wide { grid-column: 1 / -1; }
+.lv-time__now { font-weight: 600; line-height: 20px; }
+.lv-time__n { font-size: 14px; line-height: 20px; color: var(--dim); }
+.lv-play { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--hot); color: var(--surface); cursor: pointer; }
+.lv-play svg { width: 16px; height: 16px; fill: currentColor; }
+.lv-big { display: flex; align-items: baseline; gap: var(--space-3); }
+.lv-facts { margin: var(--space-2) 0 0; color: var(--dim); }
+.lv-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: var(--space-3); }
+.lv-pair .lv-btn { padding: 0 var(--space-2); white-space: nowrap; }
+.lv-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1400; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--ink); color: var(--surface); box-shadow: var(--shadow-1); }
+.lv-toast[hidden] { display: none; }
+.lv-more details > div { padding: 0 0 var(--space-6); }
+.lv-more p { max-width: 62ch; margin: 0 0 var(--space-3); }
+.lv-foot > div { max-width: 1148px; margin: 0 auto; }
+.lv-foot p { margin: 0 0 var(--space-2); }
+.lv-figure { border-top: 1px solid var(--line); }
+.lv-figure__n { font: 800 56px/1 var(--font-display); color: var(--hot); }
+.lv-figure__l { font: 400 16px/1.35 var(--font-body); color: var(--dim); }
+.lv-h { margin: 0 0 var(--space-2); font: 800 24px/1.1 var(--font-display); }
+.lv-rows { margin: 0; padding: 0; list-style: none; }
+.lv-rows button {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: 48px; padding: var(--space-2) 0; border: 0; border-top: 1px solid var(--line);
+  background: none; font: 400 16px/1.35 var(--font-body); text-align: left; cursor: pointer;
+}
+.lv-rows small { display: block; font: 400 14px/20px var(--font-body); color: var(--dim); }
+.lv-rows b { font: 800 24px/1 var(--font-display); color: var(--hot); }
+.lv-act .lv-btn { width: 100%; }
+.lv-more { max-width: 1180px; margin: 0 auto; padding: var(--space-6) var(--space-4); }
+.lv-more details { border-top: 1px solid var(--line); }
+.lv-more details:last-of-type { border-bottom: 1px solid var(--line); }
+.lv-more summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; font: 600 16px/1.35 var(--font-body); cursor: pointer; list-style: none; }
+.lv-more summary::-webkit-details-marker { display: none; }
+.lv-more summary::after { content: "+"; font: 400 24px/1 var(--font-body); color: var(--dim); }
+.lv-more details[open] summary::after { content: "\2212"; }
+.lv-apps { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin: 0; padding: 0; list-style: none; }
+.lv-apps a { display: inline-flex; align-items: center; min-height: 44px; font: 600 16px/1 var(--font-body); }
+@media (min-width: 900px) {
+  .lv-page { grid-template-columns: 400px minmax(0, 1fr); grid-auto-rows: min-content; padding: var(--space-6) var(--space-4) 0; }
+  .lv-page > * { grid-column: 1; }
+  .lv-map { height: 560px; border-top: 0; }
+  .lv-stage { grid-column: 2; grid-row: 1 / span 6; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; align-self: start; }
+}
+
 /* footer: where the data came from, then the link home */
 .lv-foot { padding: var(--space-4); border-top: 1px solid var(--line); color: var(--dim); font: 400 14px/20px var(--font-body); }
 .lv-foot a { color: var(--ink); }
@@ -188,281 +265,224 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 /* lakeview:end */
 
-        main { --pad: 1.1rem; max-width: 34rem; margin: 0 auto; padding: 1.5rem var(--pad) 4rem; }
-
-    p.lede { margin: 0 0 1.4rem; }
-
-    figure { margin: 0; }
-    .map-wrap {
-      position: relative;
-      background: var(--map-land);
-      overflow: hidden;
-      /* Runs to the edges of the screen. The map is the point of the page, so it
-         gets the full width rather than sitting inside the text margin. */
-      margin-left: calc(-1 * var(--pad));
-      margin-right: calc(-1 * var(--pad));
-      /* Every touch on the map belongs to the map. Handing vertical drags back to
-         the browser made it cancel our pointers mid pinch, which is why zooming
-         by hand barely worked. Scroll the page from above or below it. */
-      touch-action: none;
-      -webkit-user-select: none;
-      user-select: none;
-      -webkit-touch-callout: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    svg.map { display: block; width: 100%; height: auto; }
-    svg.map.grabbing { cursor: grabbing; }
-
-    .st { stroke: var(--map-street); fill: none; stroke-width: 1.1; vector-effect: non-scaling-stroke; }
-    .st.major { stroke: var(--map-major); stroke-width: 1.8; }
-    .st-label {
-      font-family: var(--font-body);
-      font-weight: 500;
-      font-size: calc(var(--label-size, 7.5) * 1px);
-      fill: var(--map-label);
-    }
-    .landmark {
-      font-family: var(--font-body);
-      font-weight: 600;
-      font-size: calc(var(--label-size, 7.5) * 1px);
-      fill: var(--map-label);
-    }
-    .mark { fill: var(--map-label); }
-    .dot { fill: var(--hot); fill-opacity: .72; }
-    #trail circle { fill: var(--hot); fill-opacity: .16; }
-    #heat { transition: opacity .25s; }
-
-    .zoomctl {
-      position: absolute;
-      top: .5rem;
-      right: .5rem;
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-    }
-    .zoomctl button {
-      font: inherit;
-      font-size: 1.05rem;
-      line-height: 1;
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      border: 1px solid var(--line);
-      background: var(--surface);
-      box-shadow: var(--shadow-1);
-      color: var(--ink);
-      border-radius: var(--radius-md);
-      cursor: pointer;
-    }
-    .zoomctl button.small {
-      font-size: .75rem;
-      font-weight: 600;
-      letter-spacing: .01em;
-      width: auto;
-      min-width: 44px;
-      height: 36px;
-      padding: 0 .5rem;
-    }
-    .zoomctl button[disabled] { opacity: .35; cursor: default; }
-    .zoomctl button:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
-
-    figcaption { margin-top: .5rem; font-size: .82rem; color: var(--dim); }
-    figcaption .capline {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 1rem;
-    }
-    figcaption b { color: var(--ink); font-variant-numeric: tabular-nums; }
-    /* Fixed height whether or not this month has a note, so picking along the
-       timeline never shoves the rest of the page up and down. */
-    figcaption .capnote {
-      display: block;
-      margin-top: .15rem;
-      min-height: 2.5em;
-      line-height: 1.25;
-      font-size: .78rem;
-      color: var(--dim);
-    }
-
-    h2 {
-      font: 800 28px/1.05 var(--font-display);
-      margin: 2.5rem 0 .75rem;
-    }
-
-    .bars { display: flex; gap: 1px; align-items: flex-end; height: 62px; margin-top: .55rem; }
-    .bars button {
-      flex: 1 1 0;
-      min-width: 0;
-      height: 100%;
-      padding: 0;
-      border: 0;
-      background: none;
-      cursor: pointer;
-      display: flex;
-      align-items: flex-end;
-      border-radius: 0;
-    }
-    .bars button i {
-      display: block;
-      width: 100%;
-      background: var(--data-0);
-      min-height: 1px;
-      transition: background .12s;
-    }
-    .bars button:hover i { background: var(--dim); }
-    .bars button.seen i { background: #7FB9B7; }
-    .bars button[aria-pressed="true"] i { background: var(--hot); }
-    .bars button:focus-visible { outline: 3px solid var(--info); outline-offset: 1px; }
-
-    .years { display: flex; margin-top: .25rem; font: 500 12px/1 var(--font-data); color: var(--dim); }
-    .years span { flex-grow: 0; flex-shrink: 0; }
-
-    .controls { margin-top: .75rem; display: flex; gap: .5rem; flex-wrap: wrap; }
-    .controls button {
-      font: inherit;
-      font-weight: 600;
-      min-height: 44px;
-      padding: 0 var(--space-3);
-      border: 1.5px solid var(--edge);
-      background: var(--surface);
-      color: var(--ink);
-      border-radius: var(--radius-md);
-      cursor: pointer;
-    }
-    .controls button.primary { background: var(--hot); border-color: var(--hot); color: #fff; }
-    .controls button:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
-
-    dl.stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem .8rem; }
-    dl.stats > div { min-width: 0; }
-    dl.stats dt { font-size: 14px; color: var(--dim); }
-    dl.stats dd {
-      margin: .1rem 0 0;
-      font: 800 32px/1.05 var(--font-display);
-    }
-    dl.stats dd small { display: block; font: 400 14px/20px var(--font-body); color: var(--dim); letter-spacing: 0; }
-
-    ul.trends { list-style: none; margin: 0; padding: 0; }
-    ul.trends li { padding: .9rem 0; border-bottom: 1px solid var(--line); }
-    ul.trends li:last-child { border-bottom: 0; }
-    ul.trends strong {
-      display: block;
-      font-size: 1.12rem;
-      line-height: 1.25;
-      letter-spacing: -.01em;
-      margin-bottom: .25rem;
-    }
-    ul.trends span { color: var(--dim); font-size: .92rem; }
-
-    ol.corners { list-style: none; margin: 0; padding: 0; font-size: .92rem; }
-    .hint { margin: -.25rem 0 .5rem; color: var(--dim); font-size: 14px; }
-    ol.corners button { flex: 1; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; cursor: pointer; }
-    ol.corners li {
-      align-items: center;
-      display: flex;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0;
-      border-bottom: 1px solid var(--line);
-    }
-    ol.corners li:last-child { border-bottom: 0; }
-    ol.corners b { font-variant-numeric: tabular-nums; color: var(--hot); }
-
-    #status { margin: 1.5rem 0 0; color: var(--dim); font-size: .92rem; }
-    footer.lv-foot { margin-top: 2.6rem; padding-left: 0; padding-right: 0; }
-
-    /* On a wide window the map grows and the reading moves beside it. The map
-       keeps its shape, so its width is held to what fits on screen with the
-       timeline and buttons still in view. */
-    @media (min-width: 900px) {
-      main { max-width: none; padding: 1.5rem 2rem 4rem; }
-      #app {
-        display: grid;
-        grid-template-columns: min(64vw, max(32rem, calc((100dvh - 15rem) * 380 / 316))) minmax(0, 34rem);
-        gap: 2.5rem;
-        justify-content: center;
-        align-items: start;
-      }
-      .stage { position: sticky; top: 1rem; }
-      .map-wrap { margin-left: 0; margin-right: 0; border-radius: var(--radius-lg); }
-      .reading > h2:first-child { margin-top: 0; }
-    }
-    [hidden] { display: none !important; }
-
-  </style>
+/* This app's own styles */
+.skip{position:absolute;left:-9999px}
+.skip:focus{left:16px;top:8px;background:var(--ink);color:var(--surface);padding:8px 12px;z-index:1500}
+.status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:var(--space-6);text-align:center;color:var(--dim)}
+.status[hidden]{display:none}
+.loading .lv-key,.loading .lv-time,.loading .lv-figure,.loading .lv-top,.loading .lv-act,.loading .lv-more,.loading .lv-mapctl{display:none}
+svg.map{display:block;width:100%;height:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+svg.map.grabbing{cursor:grabbing}
+.st{stroke:var(--map-street);fill:none;stroke-width:1.1;vector-effect:non-scaling-stroke}
+.st.major{stroke:var(--map-major);stroke-width:1.8}
+.st-label,.landmark{font-family:var(--font-body);font-weight:500;font-size:calc(var(--label-size,7.5) * 1px);fill:var(--map-label)}
+.landmark{font-weight:600}
+.mark{fill:var(--map-label)}
+.dot{fill:var(--hot);fill-opacity:.72}
+#trail circle{fill:var(--hot);fill-opacity:.16}
+#heat{transition:opacity .25s}
+.lv-map{height:auto;aspect-ratio:380/316}
+.bars{display:flex;gap:1px;align-items:flex-end;height:56px}
+.bars button{flex:1 1 0;min-width:0;height:100%;padding:0;border:0;background:none;cursor:pointer;display:flex;align-items:flex-end}
+.bars i{display:block;width:100%;min-height:1px;background:var(--data-0)}
+.bars button:hover i{background:var(--dim)}
+.bars button.seen i{background:var(--dim)}
+.bars button[aria-pressed="true"] i{background:var(--hot)}
+.years{display:flex;margin-top:4px;padding-top:4px;border-top:1px solid var(--line);font:500 12px/16px var(--font-data);color:var(--dim)}
+.years span{flex:0 0 auto}
+.note{min-height:20px;margin-top:var(--space-2);font-size:14px;line-height:20px;color:var(--dim)}
+.topnote{margin:-4px 0 var(--space-2);font-size:14px;color:var(--dim)}
+.topnote:empty{display:none}
+dl.stats{margin:0 0 var(--space-4);display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4) var(--space-3)}
+dl.stats>div{min-width:0}
+dl.stats dt{font-size:14px;color:var(--dim)}
+dl.stats dd{margin:2px 0 0;font:800 32px/1.05 var(--font-display)}
+dl.stats small{display:block;font:400 14px/20px var(--font-body);color:var(--dim)}
+.trends{list-style:none;margin:0;padding:0}
+.trends li{padding:0 0 var(--space-4)}
+.trends strong{display:block;margin-bottom:2px}
+.trends span{color:var(--dim)}
+#corners{min-height:245px}
+@media(min-width:900px){dl.stats{grid-template-columns:repeat(4,1fr)}.lv-stage{width:min(100%,calc((100dvh - 330px)*1.2025));min-width:420px}}
+</style>
 </head>
-<body>
-  <header class="lv-bar"><h1 class="lv-name">Scoot</h1></header>
-  <main>
-    <p class="lede lv-lede">Where neighbors told the city an e-scooter was in the way. Each dot is one 311 complaint. Press play to watch four years go by, or zoom in on your own block.</p>
+<body class="loading">
+<a class="skip" href="#q">Skip to search</a>
+<header class="lv-bar">
+  <a class="lv-name" href="/">Scoot</a>
+  <div class="lv-bar__end"><button class="lv-icon" id="share" type="button" aria-label="Share this page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button></div>
+</header>
 
-    <p id="status" aria-live="polite">Loading complaints from the city.</p>
+<main class="lv-page">
+  <section class="lv-ask">
+    <h1 class="lv-title">Where do scooters block the way?</h1>
+    <p class="lv-lede">Each dot is one complaint to the city.</p>
+    <form class="lv-find" id="find" role="search">
+      <input class="lv-field" id="q" type="text" placeholder="Your address" autocomplete="off" aria-label="Your address" enterkeyhint="search">
+      <button class="lv-icon" id="here" type="button" aria-label="Use my location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      <div class="lv-sugg" id="sugg" hidden></div>
+    </form>
+    <p class="lv-say" id="say" role="status"></p>
+  </section>
 
-    <div id="app" hidden>
-      <div class="stage">
-      <figure>
-        <div class="map-wrap" id="wrap">
-          <svg class="map" id="map" viewBox="0 0 380 316" role="img" aria-labelledby="maptitle">
-            <title id="maptitle">Map of East Lakeview with a dot for each e-scooter complaint</title>
-            <defs>
-              <filter id="soften" x="-25%" y="-25%" width="150%" height="150%">
-                <feGaussianBlur stdDeviation="6.5"/>
-              </filter>
-              <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
-                <feGaussianBlur stdDeviation="2.2" result="b"/>
-                <feMerge>
-                  <feMergeNode in="b"/>
-                  <feMergeNode in="b"/>
-                  <feMergeNode in="SourceGraphic"/>
-                </feMerge>
-              </filter>
-            </defs>
-          </svg>
-          <div class="zoomctl">
-            <button type="button" id="zin" aria-label="Zoom in">+</button>
-            <button type="button" id="zout" aria-label="Zoom out" disabled>&minus;</button>
-            <button type="button" id="zreset" class="small" disabled>Reset</button>
-          </div>
-        </div>
-        <figcaption>
-          <span class="capline">
-            <span id="scope">All of it</span>
-            <span><b id="count">0</b> complaints</span>
-          </span>
-          <span class="capnote" id="note"></span>
-        </figcaption>
-      </figure>
-
-      <div class="bars" id="bars" role="group" aria-label="Complaints by month, tap one to filter the map"></div>
-      <div class="years" id="years" aria-hidden="true"></div>
-      <div class="controls">
-        <button type="button" id="play" class="primary">Play</button>
-        <button type="button" id="all">Every month</button>
-        <button type="button" id="busiest">Busiest month</button>
-      </div>
-      </div>
-
-      <div class="reading">
-      <h2>What the numbers say</h2>
-      <dl class="stats" id="stats"></dl>
-
-      <h2>Things you would not guess</h2>
-      <ul class="trends" id="trends"></ul>
-
-      <h2>Where it happens most</h2>
-      <p class="hint">Tap an address to see it on the map.</p>
-      <ol class="corners" id="corners"></ol>
+  <section class="lv-stage" id="stage" aria-label="Map">
+    <div class="lv-map" id="wrap">
+      <svg class="map" id="map" viewBox="0 0 380 316" role="img" aria-labelledby="maptitle">
+        <title id="maptitle">Map of East Lakeview with a dot for each e-scooter complaint</title>
+        <defs>
+          <filter id="soften" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="6.5"/></filter>
+          <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+      </svg>
+      <p class="status" id="status" aria-live="polite">Loading complaints from the city...</p>
+      <div class="lv-mapctl">
+        <button class="lv-mapbtn lv-mapbtn--all" id="zreset" type="button" hidden>Show all</button>
+        <button class="lv-mapbtn" id="zin" type="button" aria-label="Zoom in">+</button>
+        <button class="lv-mapbtn" id="zout" type="button" aria-label="Zoom out">&minus;</button>
       </div>
     </div>
+    <div class="lv-key"><span><i style="background:var(--hot)"></i>One complaint</span><span><i style="background:var(--hot);opacity:.35;width:22px;border-radius:5px"></i>More complaints nearby</span></div>
+    <div class="lv-time">
+      <button class="lv-play" id="play" type="button" aria-label="Play the timeline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5v13l10.5-6.5z"/></svg></button>
+      <div><div class="lv-time__now" id="scope">All time</div><div class="lv-time__n" id="count"></div></div>
+      <button class="lv-btn" id="all" type="button" hidden>All time</button>
+      <div class="wide">
+        <div class="bars" id="bars" role="group" aria-label="Complaints by month, tap one to see it on the map"></div>
+        <div class="years" id="years" aria-hidden="true"></div>
+        <div class="note" id="note"></div>
+      </div>
+    </div>
+  </section>
 
-    <footer class="lv-foot">
-      Is one blocking the sidewalk right now? <a href="https://311.chicago.gov">Tell 311</a>. Built from <a href="https://data.cityofchicago.org/d/v6vf-nfxy">Chicago 311 service requests</a>, filtered to e-scooter parking complaints in Ward 44.
-      <span id="freshness"></span>
-      Part of <a href="https://lakeview-labs.hudetz.workers.dev">Lakeview Labs</a>.
-    </footer>
-  </main>
+  <section class="lv-figure" id="figure" aria-live="polite"></section>
 
-  <script>
+  <section class="lv-top">
+    <h2 class="lv-h">Where it happens most</h2>
+    <p class="topnote" id="topnote"></p>
+    <ol class="lv-rows" id="corners"></ol>
+  </section>
+
+  <section class="lv-act"><a class="lv-btn lv-btn--primary" href="https://311.chicago.gov" target="_blank" rel="noopener">Report a scooter to 311</a></section>
+</main>
+
+<section class="lv-more">
+  <h2 class="lv-h">More from the records</h2>
+  <details><summary>When it happens, and how fast it clears</summary><div>
+    <dl class="stats" id="stats"></dl>
+    <button class="lv-btn" id="busiest" type="button">See the busiest month</button>
+  </div></details>
+  <details><summary>Things you would not guess</summary><div><ul class="trends" id="trends"></ul></div></details>
+  <details><summary>How to read this map</summary><div>
+    <p><b>It maps complaints, not scooters.</b> A block with persistent neighbors will look worse than a block with the same problem and nobody calling.</p>
+    <p>These are Chicago 311 requests of the type e-scooter parking complaint, in the 44th Ward.</p>
+  </div></details>
+</section>
+
+<footer class="lv-foot"><div>
+  <p>Live from <a href="https://data.cityofchicago.org/d/v6vf-nfxy">Chicago 311</a>, 44th Ward. <span id="freshness"></span></p>
+  <p style="margin:0;color:var(--ink);font-weight:600">More neighborhood apps</p>
+  <ul class="lv-apps"><li><a href="https://gone.hudetz.workers.dev/">Gone</a></li><li><a href="https://stump.hudetz.workers.dev/">Stump</a></li><li><a href="https://rats.hudetz.workers.dev/">Rats</a></li><li><a href="https://bike.hudetz.workers.dev/">Bike crashes</a></li><li><a href="https://jurisdiction.hudetz.workers.dev/">Jurisdiction</a></li><li><a href="https://lakeview-labs.hudetz.workers.dev/">My block</a></li></ul>
+</div></footer>
+<div class="lv-toast" id="toast" role="status" hidden></div>
+
+<script>
+/* lakeview-js:start v1
+   Address search, "use my location", share and the small message at the bottom.
+   The same on every app. Source of truth:
+   github.com/caseyhudetz/lab-template/blob/main/design/lakeview.js
+   Do not edit this copy. Change the source, then run design/sync.mjs.
+
+   lvPage({ covers(lat, lng), outside, pick(label, lat, lng) }) expects the ids
+   find, q, here, sugg, say, share and toast on the page. Addresses come from
+   Cook County's public address points, so every match has an exact spot. */
+function lvPage(o) {
+  const $ = (id) => document.getElementById(id);
+  const q = $('q'), sugg = $('sugg');
+  const say = (t) => { $('say').textContent = t || ''; };
+  let toastTimer, typeTimer, found = [];
+  const toast = (t) => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.hidden = true; }, 2600); };
+  const close = () => { sugg.hidden = true; sugg.textContent = ''; };
+  const WORDS = { NORTH: 'N', SOUTH: 'S', EAST: 'E', WEST: 'W', STREET: 'ST', AVENUE: 'AVE', AV: 'AVE', PLACE: 'PL', ROAD: 'RD', COURT: 'CT', TERRACE: 'TER', DRIVE: 'DR', PARKWAY: 'PKWY', BOULEVARD: 'BLVD', LANE: 'LN' };
+  const TYPES = ['ST', 'AVE', 'PL', 'RD', 'CT', 'TER', 'DR', 'PKWY', 'BLVD', 'LN'];
+
+  function parse(text) {
+    const w = text.toUpperCase().split(',')[0].replace(/[^A-Z0-9 ]/g, ' ').trim().split(/\s+/).map((x) => WORDS[x] || x);
+    if (!/^\d{1,5}$/.test(w[0] || '')) return null;
+    const number = +w.shift();
+    const dir = /^[NSEW]$/.test(w[0] || '') ? w.shift() : '';
+    const type = w.length > 1 && TYPES.includes(w[w.length - 1]) ? w.pop() : '';
+    const street = w.join(' ');
+    return street.length < 2 ? null : { number, dir, type, street };
+  }
+  async function county(where, limit) {
+    const u = new URL('https://datacatalog.cookcountyil.gov/resource/78yw-iddh.json');
+    u.search = new URLSearchParams({ $select: 'add_number,cmpaddabrv,lat,long', $where: where, $limit: limit });
+    const r = await fetch(u);
+    if (!r.ok) throw new Error('addresses ' + r.status);
+    return r.json();
+  }
+  async function lookup(text) {
+    const p = parse(text);
+    if (!p) return [];
+    const street = `inc_muni='Chicago' AND starts_with(st_name,'${p.street}')` + (p.dir ? ` AND lst_predir='${p.dir}'` : '') + (p.type ? ` AND lst_type='${p.type}'` : '');
+    let rows = await county(`${street} AND add_number='${p.number}'`, 40);
+    if (!rows.length) {
+      const near = [];
+      for (let n = Math.max(1, p.number - 40); n <= p.number + 40; n++) near.push(`'${n}'`);
+      rows = await county(`${street} AND add_number in(${near.join(',')})`, 200);
+    }
+    const seen = new Set();
+    return rows.filter((r) => r.lat && r.long && !seen.has(r.cmpaddabrv) && seen.add(r.cmpaddabrv))
+      .map((r) => ({ label: r.cmpaddabrv.toLowerCase().replace(/(^|\s)([a-z])/g, (m) => m.toUpperCase()), lat: +r.lat, lng: +r.long, off: Math.abs(+r.add_number - p.number) }))
+      .sort((a, b) => a.off - b.off);
+  }
+  function choose(a) { q.value = a.label; close(); say(''); q.blur(); o.pick(a.label, a.lat, a.lng); }
+  async function search(go) {
+    const text = q.value.trim();
+    found = [];
+    if (text.length < 3) { close(); say(''); return; }
+    if (!/^\d/.test(text)) { close(); say('Start with the street number, like 3300 N Broadway.'); return; }
+    if (!parse(text)) { close(); say(''); return; }
+    try {
+      const all = await lookup(text);
+      if (q.value.trim() !== text) return;
+      found = all.filter((a) => o.covers(a.lat, a.lng)).slice(0, 5);
+      if (!found.length) { close(); say(all.length ? o.outside : 'No address like that in Chicago. Check the number and street.'); return; }
+      say('');
+      if (go) { choose(found[0]); return; }
+      sugg.textContent = '';
+      found.forEach((a) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label; b.onclick = () => choose(a); sugg.appendChild(b); });
+      sugg.hidden = false;
+    } catch (e) { if (q.value.trim() === text) { close(); say('Address search is not answering. Try "use my location", or zoom in on the map.'); } }
+  }
+  q.addEventListener('input', () => { clearTimeout(typeTimer); typeTimer = setTimeout(search, 250); });
+  $('find').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(typeTimer); if (found.length && !sugg.hidden) choose(found[0]); else search(true); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#find')) close(); });
+  $('here').onclick = () => {
+    close();
+    if (!navigator.geolocation) { say('This browser cannot share your location. Type your address instead.'); return; }
+    say('Finding you...');
+    navigator.geolocation.getCurrentPosition((p) => {
+      const { latitude, longitude } = p.coords;
+      if (!o.covers(latitude, longitude)) { say(o.outside); return; }
+      say(''); q.value = ''; o.pick('Where you are', latitude, longitude);
+    }, () => say('Your location is not available. Type your address instead.'), { timeout: 10000, maximumAge: 60000 });
+  };
+  $('share').onclick = async () => {
+    const d = { title: document.title, url: location.origin + location.pathname };
+    try { if (navigator.share) { await navigator.share(d); return; } await navigator.clipboard.writeText(d.url); toast('Link copied'); }
+    catch (e) { if (e.name !== 'AbortError') toast('Could not share. Copy the address from your browser.'); }
+  };
+  return { say, toast, clear() { q.value = ''; say(''); close(); } };
+}
+/* A map that starts at full size lets the page scroll past it. Two fingers always
+   belong to the map, or the browser takes over in the middle of a pinch. */
+function lvPinch(el) {
+  const hold = (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); };
+  el.addEventListener('touchstart', hold, { passive: false });
+  el.addEventListener('touchmove', hold, { passive: false });
+}
+/* lakeview-js:end */
   (function () {
     'use strict';
 
@@ -517,13 +537,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
     var SVGNS = 'http://www.w3.org/2000/svg';
 
     var el = {};
-    ['status', 'app', 'map', 'wrap', 'scope', 'count', 'bars', 'years', 'note', 'stats', 'trends',
-     'corners', 'freshness', 'all', 'busiest', 'play', 'zin', 'zout', 'zreset'
+    ['status', 'figure', 'map', 'wrap', 'scope', 'count', 'bars', 'years', 'note', 'stats', 'trends',
+     'corners', 'topnote', 'freshness', 'all', 'busiest', 'play', 'zin', 'zout', 'zreset'
     ].forEach(function (id) { el[id] = document.getElementById(id); });
 
     var rows = [];
     var months = [];
     var selected = null;
+    var place = null;   // the address picked, or null for the whole neighborhood
+    var placeG, placeEl, find;
+    var NEAR_M = 152;   // about 500 feet
     var heatG, trailG, dotsG, markEls = [];
     var ewLabels = [], nsLabels = [];
     var dotEls = [], trailEls = [];
@@ -560,6 +583,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
       for (i = 0; i < dotEls.length; i++) dotEls[i].setAttribute('r', r);
       for (i = 0; i < trailEls.length; i++) trailEls[i].setAttribute('r', tr);
       for (i = 0; i < markEls.length; i++) markEls[i].setAttribute('r', mr);
+      if (placeEl) { placeEl.setAttribute('r', (7 / k).toFixed(2)); placeEl.setAttribute('stroke-width', (2.4 / k).toFixed(2)); }
     }
 
     function queueRadius() {
@@ -585,8 +609,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
         nsLabels[i].el.setAttribute('y', (view.y + 11 / k).toFixed(2));
       }
       var zoomed = k > 1.01;
-      el.wrap.classList.toggle('zoomed', zoomed);
-      el.zreset.disabled = !zoomed;
+      el.wrap.style.touchAction = zoomed ? 'none' : 'pan-y';
+      el.zreset.hidden = !zoomed && !place;
       el.zout.disabled = !zoomed;
       if (immediate) applyRadius(); else queueRadius();
     }
@@ -630,7 +654,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
       function rect() { return el.map.getBoundingClientRect(); }
 
+      lvPinch(el.wrap);
+
       el.map.addEventListener('wheel', function (e) {
+        if (zoomLevel() <= 1.01 && e.deltaY > 0 && !e.ctrlKey) return;
         e.preventDefault();
         var p = toView(e.clientX, e.clientY);
         zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, p.x, p.y);
@@ -720,7 +747,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
       el.zin.addEventListener('click', function () { zoomAt(1.7, view.x + view.w / 2, view.y + view.h / 2); });
       el.zout.addEventListener('click', function () { zoomAt(1 / 1.7, view.x + view.w / 2, view.y + view.h / 2); });
-      el.zreset.addEventListener('click', resetView);
+      el.zreset.addEventListener('click', showAll);
     }
 
     /* ---------- drawing ---------- */
@@ -792,6 +819,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
       dotsG = make('g', { id: 'dots' });
       el.map.appendChild(trailG);
       el.map.appendChild(dotsG);
+      placeG = make('g', {});
+      el.map.appendChild(placeG);
     }
 
     // A coarse density grid, blurred hard, reading as a soft wash under the dots.
@@ -929,31 +958,82 @@ button, input, select, textarea { font: inherit; color: inherit; }
       el.stats.appendChild(statBlock('Still open', String(open), open === 1 ? 'one unresolved' : 'not yet closed'));
     }
 
+    function nice(s) { return s.replace(/\s+/g, ' ').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }); }
+    function covers(lat, lon) { return lat > LAT_MIN && lat < LAT_MAX && lon > LON_MIN && lon < LON_MAX; }
+    function near(lat, lon) {
+      return rows.filter(function (d) {
+        return Math.hypot((d.lat - lat) * 111320, (d.lon - lon) * 111320 * Math.cos(lat * Math.PI / 180)) <= NEAR_M;
+      });
+    }
+
+    function centerOn(lat, lon) {
+      view = { x: 0, y: 0, w: W, h: H };
+      zoomAt(4, x(lon), y(lat));
+      view.x = x(lon) - view.w / 2;
+      view.y = y(lat) - view.h / 2;
+      clampView();
+      applyView(true);
+    }
+
+    function pick(label, lat, lon, stay) {
+      stop();
+      if (selected) select(null);
+      place = { label: label, lat: lat, lon: lon };
+      clear(placeG);
+      placeEl = make('circle', { cx: x(lon), cy: y(lat), r: 2, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1 });
+      placeG.appendChild(placeEl);
+      centerOn(lat, lon);
+      renderFigure();
+      if (!stay) document.getElementById('stage').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+
+    function dropPlace() { place = null; placeEl = null; clear(placeG); find.clear(); renderFigure(); }
+    function showAll() { dropPlace(); resetView(); }
+
     // The list and the map are the same records, so an address in one can point
     // at its dots in the other.
     function showAddress(addr) {
       var at = rows.filter(function (d) { return d.addr === addr; });
       if (!at.length) return;
       function mid(k) { return median(at.map(function (d) { return d[k]; })); }
-      resetView();
-      zoomAt(4, x(mid('lon')), y(mid('lat')));
-      view.x = x(mid('lon')) - view.w / 2;
-      view.y = y(mid('lat')) - view.h / 2;
-      clampView();
-      applyView(true);
-      el.map.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      pick(nice(addr), mid('lat'), mid('lon'));
+    }
+
+    function renderFigure() {
+      var since = rows[0].t.getFullYear();
+      clear(el.figure);
+      function add(parent, tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; parent.appendChild(n); return n; }
+      if (place) add(el.figure, 'h2', 'lv-h', place.label);
+      var big = add(el.figure, 'div', 'lv-big');
+      var list = place ? near(place.lat, place.lon) : rows;
+      add(big, 'span', 'lv-figure__n', list.length.toLocaleString());
+      var yearAgo = new Date(); yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+      var recent = list.filter(function (d) { return d.t >= yearAgo; }).length;
+      add(big, 'span', 'lv-figure__l', (list.length === 1 ? 'complaint' : 'complaints') + (place ? ' within 500 feet since ' : ' since ') + since + ', ' + recent + ' in the last 12 months');
+      if (!place) return;
+      var here = rows.filter(function (d) { return nice(d.addr) === place.label; }).length;
+      var med = median(clearHours(list));
+      var facts = [];
+      if (here) facts.push(here + (here === 1 ? ' was' : ' were') + ' at this address.');
+      if (med != null) facts.push('Half were cleared within ' + duration(med).replace('hrs', 'hours').replace('min', 'minutes') + '.');
+      if (!list.length) facts.push('Nobody has complained about a scooter near here.');
+      add(el.figure, 'p', 'lv-facts', facts.join(' '));
+      var pair = add(el.figure, 'div', 'lv-pair');
+      var sv = add(pair, 'a', 'lv-btn', 'Street View');
+      sv.href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + place.lat + ',' + place.lon; sv.target = '_blank'; sv.rel = 'noopener';
+      var all = add(pair, 'button', 'lv-btn', 'Show everything'); all.type = 'button'; all.onclick = showAll;
     }
 
     function renderCorners(list) {
       clear(el.corners);
-      topOf(list, function (d) { return d.addr; }).slice(0, 8).forEach(function (t) {
+      topOf(list, function (d) { return d.addr; }).slice(0, 5).forEach(function (t) {
         var li = document.createElement('li');
         var a = document.createElement('button');
         a.type = 'button';
         a.addEventListener('click', function () { showAddress(t.k); });
-        a.textContent = t.k.replace(/\s+/g, ' ').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+        var s = document.createElement('span'); s.textContent = nice(t.k);
         var b = document.createElement('b'); b.textContent = t.n;
-        li.appendChild(a); li.appendChild(b);
+        a.appendChild(s); a.appendChild(b); li.appendChild(a);
         el.corners.appendChild(li);
       });
     }
@@ -1092,14 +1172,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
       heatG.style.opacity = m ? '0.4' : '1';
       dotsG.setAttribute('filter', m ? 'url(#glow)' : '');
       applyView(true);
-      el.count.textContent = list.length.toLocaleString();
+      el.count.textContent = list.length.toLocaleString() + (list.length === 1 ? ' complaint' : ' complaints');
+      el.all.hidden = !m;
+      el.topnote.textContent = m ? 'In ' + MONTH_NAMES[m.month - 1] + ' ' + m.year : '';
 
       if (m) {
         el.scope.textContent = MONTH_NAMES[m.month - 1] + ' ' + m.year;
         el.note.textContent = MONTH_NOTES[m.month] || '';
       } else {
-        el.scope.textContent = 'All of it';
-        el.note.textContent = 'Four years of complaints at once. Pick a month, or press play.';
+        el.scope.textContent = 'All time';
+        el.note.textContent = 'Press play, or tap a month.';
       }
 
       renderStats(list);
@@ -1111,7 +1193,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
       playing = false;
       clearInterval(timer);
       timer = null;
-      el.play.textContent = 'Play';
+      el.play.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5v13l10.5-6.5z"/></svg>'; el.play.setAttribute('aria-label', 'Play the timeline');
       markBars();
     }
 
@@ -1133,10 +1215,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
       if (playing) { stop(); return; }
       clear(trailG);
       trailEls = [];
-      resetView();
+      showAll();
       playing = true;
       playAt = 0;
-      el.play.textContent = 'Pause';
+      el.play.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h3.2v12H3.5zM9.3 2h3.2v12H9.3z"/></svg>'; el.play.setAttribute('aria-label', 'Pause');
       step();
       timer = setInterval(step, 360);
     }
@@ -1155,7 +1237,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
         var i = document.createElement('i');
         i.style.height = Math.max(1, Math.round(m.n / max * 100)) + '%';
         b.appendChild(i);
-        b.addEventListener('click', function () { select(selected === m.key ? null : m.key); });
+        b.addEventListener('click', function () { if (place) showAll(); select(selected === m.key ? null : m.key); });
         f.appendChild(b);
       });
       el.bars.appendChild(f);
@@ -1215,6 +1297,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
         el.status.textContent = 'The city returned no e-scooter complaints for Ward 44. That is unusual, so it is worth trying again later.';
         return;
       }
+      find = lvPage({ covers: covers, outside: 'That spot is off this map. It covers East Lakeview, from Diversey to a little past Addison.', pick: pick });
       buildMonths();
       drawBase();
       drawHeat();
@@ -1222,8 +1305,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
       renderBars();
       renderTrends();
       select(null);
+      renderFigure();
       el.status.hidden = true;
-      el.app.hidden = false;
+      document.body.classList.remove('loading');
       var when = new Date(cachedAt || Date.now());
       el.freshness.textContent = 'Last checked ' + when.toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) + '.';
     }
@@ -1252,12 +1336,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
     el.play.addEventListener('click', play);
     el.busiest.addEventListener('click', function () {
       var best = months.reduce(function (a, b) { return b.n > a.n ? b : a; }, months[0]);
+      if (place) showAll();
       select(best.key);
-      el.bars.querySelectorAll('button')[months.indexOf(best)].focus();
+      document.getElementById('stage').scrollIntoView({ block: 'start' });
     });
 
     start();
   })();
-  </script>
+</script>
 </body>
 </html>
