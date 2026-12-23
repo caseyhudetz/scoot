@@ -354,6 +354,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
     #status { margin: 1.5rem 0 0; color: var(--dim); font-size: .92rem; }
     footer.lv-foot { margin-top: 2.6rem; padding-left: 0; padding-right: 0; }
+
+    /* On a wide window the map grows and the reading moves beside it. The map
+       keeps its shape, so its width is held to what fits on screen with the
+       timeline and buttons still in view. */
+    @media (min-width: 900px) {
+      main { max-width: none; padding: 1.5rem 2rem 4rem; }
+      #app {
+        display: grid;
+        grid-template-columns: min(64vw, max(32rem, calc((100dvh - 15rem) * 380 / 316))) minmax(0, 34rem);
+        gap: 2.5rem;
+        justify-content: center;
+        align-items: start;
+      }
+      .stage { position: sticky; top: 1rem; }
+      .map-wrap { margin-left: 0; margin-right: 0; border-radius: var(--radius-lg); }
+      .reading > h2:first-child { margin-top: 0; }
+    }
     [hidden] { display: none !important; }
 
   </style>
@@ -366,6 +383,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     <p id="status" aria-live="polite">Loading complaints from the city.</p>
 
     <div id="app" hidden>
+      <div class="stage">
       <figure>
         <div class="map-wrap" id="wrap">
           <svg class="map" id="map" viewBox="0 0 380 316" role="img" aria-labelledby="maptitle">
@@ -406,7 +424,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
         <button type="button" id="all">Every month</button>
         <button type="button" id="busiest">Busiest month</button>
       </div>
+      </div>
 
+      <div class="reading">
       <h2>What the numbers say</h2>
       <dl class="stats" id="stats"></dl>
 
@@ -416,6 +436,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
       <h2>Where it happens most</h2>
       <p class="hint">Tap an address to see it on the map.</p>
       <ol class="corners" id="corners"></ol>
+      </div>
     </div>
 
     <footer class="lv-foot">
