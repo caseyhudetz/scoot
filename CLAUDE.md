@@ -22,7 +22,7 @@ This repo was created from caseyhudetz/lab-template. Follow these rules for ever
 Every app uses the Lakeview design system, so they read as one family. Do not pick a new palette or typeface.
 - The shared styles are the block between `lakeview:start` and `lakeview:end` at the top of the `<style>` in the page. The source is `design/lakeview.css` in `caseyhudetz/lab-template`. Never edit the copy in an app. To pull the latest, replace the block with the current source (`node design/sync.mjs` does it in a repo that has the script).
 - Start from what is there: `lv-bar` with the app's short name in `lv-name`, then `lv-btn`, `lv-seg`, `lv-field`, `lv-card`, `lv-tag`, `lv-note`, `lv-sheet`, `lv-mapbtn` and `lv-foot`. Write app CSS below the block and use the variables. No raw hex values, except colors that belong to the data itself.
-- One muted accent per app, set by `<html data-app="scoot">`: `--hot`, for the primary action and live markers. Selected controls are `--ink`. `--alert` is for errors.
+- One strong color per app, set by `<html data-app="scoot">`: `--hot`, for the primary action and live markers. Selected controls are `--ink`. `--alert` is for errors.
 - Data runs `--data-1` (high), `--data-2`, `--data-3` (low), always with a key. Maps the app draws itself use the `--map-` colors.
 - Big Shoulders Display for names, titles and big numbers. Public Sans for everything people read. IBM Plex Mono for counts, dates and IDs only.
 - Light only. Rounded corners. One shadow, for things that float.
